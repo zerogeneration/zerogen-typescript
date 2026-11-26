@@ -238,16 +238,17 @@ await zerogen.folders.addAssets(folder.id, { assetIds: [assetId] });
 await zerogen.assets.update(assetId, { favorite: true });
 ```
 
-| Resource        | Methods                                                                                                                                             |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `projects`      | `list`, `get`                                                                                                                                       |
-| `assets`        | `search`, `get`, `sources`, `uses`, `folders`, `getDownload`, `download`, `update`, `delete`, `restore`, `declare`, `transform`, `transformAndWait` |
-| `luts`          | `list`                                                                                                                                              |
-| `folders`       | `list`, `get`, `create`, `ensurePath`, `update`, `delete`, `restore`, `addAssets`, `moveAssets`, `removeAssets`                                     |
-| `labels`        | `list`, `get`, `create`, `update`, `archive`, `restore`, `addAssets`, `removeAssets`                                                                |
-| `namingPresets` | `list`, `create`                                                                                                                                    |
-| `attachments`   | `list`, `get`, `create`, `revise`, `delete`, `restore`, `versions`                                                                                  |
-| `skills`        | `list`, `get`                                                                                                                                       |
+| Resource            | Methods                                                                                                                                             |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projects`          | `list`, `get`                                                                                                                                       |
+| `assets`            | `search`, `get`, `sources`, `uses`, `folders`, `getDownload`, `download`, `update`, `delete`, `restore`, `declare`, `transform`, `transformAndWait` |
+| `luts`              | `list`                                                                                                                                              |
+| `folders`           | `list`, `get`, `create`, `ensurePath`, `update`, `delete`, `restore`, `addAssets`, `moveAssets`, `removeAssets`                                     |
+| `labels`            | `list`, `get`, `create`, `update`, `archive`, `restore`, `addAssets`, `removeAssets`                                                                |
+| `namingPresets`     | `list`, `create`                                                                                                                                    |
+| `attachments`       | `list`, `get`, `create`, `revise`, `delete`, `restore`, `versions`                                                                                  |
+| `skills`            | `list`, `get`                                                                                                                                       |
+| `bucketConnections` | `list`, `files`, `importFiles`, `exportAsset`                                                                                                       |
 
 Methods read and change a resource by its ID alone, in whichever of your
 organization's projects holds it. A list of a project's folders, naming presets
@@ -387,6 +388,39 @@ You don't have to list attachments to find them. `projects.get`,
 an `AttachmentSummary` with its description and size but no body, and lists of
 folders and assets carry an `attachmentCount` when it's above zero. Read a body
 with `attachments.get`.
+
+## Buckets
+
+`bucketConnections` works with the Google Cloud Storage, Amazon S3 and
+Cloudflare R2 buckets your organization's admins connected in ZeroGen. Browsing
+and importing need the `external:import` scope, and exporting needs
+`external:export`. Bucket connections have to be enabled for your
+organization, and test keys can't use them. Admins connect buckets in
+ZeroGen's settings.
+
+```ts
+const { data: connections } = await zerogen.bucketConnections.list();
+const shots = connections.find((connection) => connection.canImport);
+
+if (shots) {
+  const { data: entries } = await zerogen.bucketConnections.files(shots.id, { path: "SH010/" });
+  const paths = entries
+    .filter((entry) => entry.type === "file" && entry.cannotImport === null)
+    .map((entry) => entry.path)
+    .slice(0, 10);
+
+  const { files } = await zerogen.bucketConnections.importFiles(shots.id, { projectId, paths });
+  for (const file of files) console.log(file.path, file.status, file.assetId);
+}
+```
+
+An import copies up to 10 files and reports each path's `status`: `imported`,
+`exists` when the project already holds those bytes, `failed`, or
+`not_started` when the request ran out of time, so send those paths again.
+`exportAsset(connectionId, { assetId, folder })` writes one asset into a
+folder of the bucket. It never overwrites or deletes: a file already at that
+path comes back as `exists`. Neither costs anything in ZeroGen, but reading
+or writing a bucket can cost its owner a transfer or retrieval fee.
 
 ## Lists
 
