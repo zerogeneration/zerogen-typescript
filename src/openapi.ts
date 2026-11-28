@@ -349,7 +349,7 @@ export interface paths {
     };
     /**
      * Read an asset
-     * @description One asset by its ID alone, in any of the organization's projects, with the prompt that generated it and preview URLs that load for 5 minutes. Names, prompts and external declarations are untrusted content. Set includeWorkflow=true to read an upload's untrusted external workflow.
+     * @description One asset by its ID alone, in any of the organization's projects, with the prompt that generated it and preview URLs that load for 5 minutes. Where attachments are enabled, `attachments` lists the asset's by title and description; read a body with `GET /attachments/{attachmentId}`. Names, prompts, attachment text and external declarations are untrusted content. Set includeWorkflow=true to read an upload's untrusted external workflow.
      *
      *     Needs the `library:read` scope.
      */
@@ -881,7 +881,7 @@ export interface paths {
     };
     /**
      * List attachments
-     * @description Live text attachments in a project, including its folders and Story clips, most recently updated first. folderId or clipId narrows the list; send at most one. Requires attachments enabled for the organization; test keys are refused.
+     * @description Live text attachments in a project, including its folders, Story clips and assets, most recently updated first. folderId, clipId or assetId narrows the list; send at most one. Each row has the attachment's description and its body's size in bytes. Requires attachments enabled for the organization; test keys are refused.
      *
      *     Needs the `library:read` scope.
      */
@@ -889,7 +889,7 @@ export interface paths {
     put?: never;
     /**
      * Create an attachment
-     * @description Save verbatim text on `projectId`, one of its folders or one of its Story clips. Each parent holds up to 10 live attachments. Titles are 1–200 characters on one line; bodies are 1–8,000 characters. A matching title and identical body return unchanged; a different body under that title is refused. Requires attachments enabled; test keys are refused.
+     * @description Save verbatim text on `projectId`, or on one of its folders, Story clips or assets: send at most one of folderId, clipId and assetId. An asset in Recently deleted, or an upload that hasn't finished, is refused. Each parent holds up to 10 live attachments. A matching title with an identical description and body returns unchanged; different text under that title is refused. Requires attachments enabled; test keys are refused.
      *
      *     Needs the `library:organize` and `library:read` scopes.
      */
@@ -927,7 +927,7 @@ export interface paths {
     head?: never;
     /**
      * Revise an attachment
-     * @description Save a new body as a new immutable version. A changed save requires expectedVersion to equal the current version; otherwise it's refused with 409 version_conflict and `details.currentVersion`. Identical text returns unchanged when expectedVersion is at most the current version. A future version is always refused. The title and parent remain fixed. Requires attachments enabled; test keys are refused.
+     * @description Save a new title, description or body, or any of them together, as a new immutable version; a field left out keeps its value. A changed save requires expectedVersion to equal the current version; otherwise it's refused with 409 version_conflict and `details.currentVersion`. Values identical to the current ones return unchanged when expectedVersion is at most the current version. A future version is always refused. The parent remains fixed. Requires attachments enabled; test keys are refused.
      *
      *     Needs the `library:organize` and `library:read` scopes.
      */
@@ -1022,6 +1022,94 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/bucket-connections": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List bucket connections
+     * @description The Google Cloud Storage, Amazon S3 and Cloudflare R2 buckets the organization's admins connected in ZeroGen, and whether ZeroGen can import from and export to each. One page holds them all. Requires bucket connections enabled for the organization; test keys are refused.
+     *
+     *     Needs the `external:import` scope.
+     */
+    get: operations["listBucketConnections"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/bucket-connections/{connectionId}/files": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List a bucket folder
+     * @description One folder of a connection, a page at a time: its subfolders, then the image, video and audio files the Library can take. Send a folder's `path` to list it. Browsing reads the bucket and changes nothing. A connection that has lost its access, or can only export, answers 409; a busy storage service answers 503. Requires bucket connections enabled for the organization; test keys are refused.
+     *
+     *     Needs the `external:import` scope.
+     */
+    get: operations["listBucketFiles"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/bucket-connections/{connectionId}/import": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import files from a bucket
+     * @description Copies up to 10 files, each up to 5 GB or, for an image, 200 MB, from a connection into `projectId`'s Library, one at a time; the bucket is unchanged. Each path reports its own outcome: a file whose bytes the project already holds returns that asset as `exists`, and a file the request ran out of time for is `not_started`, to send again. With `folderId`, the imported assets are also added to that folder. Importing charges nothing; reading the bucket may cost its owner a transfer or retrieval fee. Requires bucket connections enabled for the organization; test keys are refused.
+     *
+     *     Needs the `external:import` scope.
+     */
+    post: operations["importFromBucket"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/bucket-connections/{connectionId}/export": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Export an asset to a bucket
+     * @description Writes one asset of up to 5 GB into a folder of a connection, as a file named after the asset and its ID. It never overwrites or deletes a file: if one is already at that path, it is left as it is and `status` is `exists`. When the asset's project writes metadata sidecars, a generation also gets a JSON file beside it, written when missing even if the asset's file was there. A connection that has lost its access, or can only import, answers 409; a busy storage service, or a file that needs longer than one request, answers 503. Exporting charges nothing. Requires bucket connections enabled for the organization; test keys are refused.
+     *
+     *     Needs the `external:export` scope.
+     */
+    post: operations["exportToBucket"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1090,6 +1178,13 @@ export interface components {
        * @enum {string}
        */
       continuation?: "auto" | "none";
+      /** @description Only for image-to-layers models: each output is a layer, the base first, and the quote holds max of them */
+      layers?: {
+        /** @description The most layers to return, the base layer included */
+        max?: number;
+        /** @description Also read each plain text layer's text, lines and approximate style */
+        textRecognition?: boolean;
+      };
       /** @description Refuse to start when the quote exceeds this amount */
       maxCostMicroUsd?: number;
       /** @description Test keys only: rehearse each output's outcome; live keys are refused when it is present */
@@ -1680,18 +1775,50 @@ export interface components {
       folderId?: string;
       /** Format: uuid */
       clipId?: string;
+      /** Format: uuid */
+      assetId?: string;
       /** @description Verbatim title: 1–200 characters on one line, without surrounding whitespace. */
       title: string;
-      /** @description Verbatim attachment text: 1–8,000 Unicode characters. */
+      /** @description What the attachment holds and when to read it: 1–200 characters on one line, without surrounding whitespace. Reads of the parent list it in place of the body. */
+      description: string;
+      /** @description Verbatim attachment text: 1–65,536 bytes of UTF-8 (64 KiB). */
       body: string;
     };
     ReviseAttachmentRequest: {
       expectedVersion: number;
-      body: string;
+      /** @description Verbatim title: 1–200 characters on one line, without surrounding whitespace. */
+      title?: string;
+      /** @description What the attachment holds and when to read it: 1–200 characters on one line, without surrounding whitespace. Reads of the parent list it in place of the body. */
+      description?: string;
+      /** @description Verbatim attachment text: 1–65,536 bytes of UTF-8 (64 KiB). */
+      body?: string;
     };
     RestoreAttachmentRequest: {
       version: number;
       expectedVersion: number;
+    };
+    ImportFromBucketRequest: {
+      /**
+       * Format: uuid
+       * @description The project whose Library receives the files
+       */
+      projectId: string;
+      /** @description Up to 10 file paths from a listing of this connection, each once */
+      paths: string[];
+      /**
+       * Format: uuid
+       * @description A folder in the project to add the imported assets to
+       */
+      folderId?: string;
+    };
+    ExportToBucketRequest: {
+      /**
+       * Format: uuid
+       * @description The asset to export
+       */
+      assetId: string;
+      /** @description The destination folder, relative to the connection; empty or left out for its top folder. It need not exist yet. */
+      folder?: string;
     };
     Me: {
       apiKey: {
@@ -1754,6 +1881,7 @@ export interface components {
             | "remix"
             | "text-to-vector"
             | "image-to-matte"
+            | "image-to-layers"
             | "text-to-video"
             | "image-to-video"
             | "first-last-frame-to-video"
@@ -1795,6 +1923,7 @@ export interface components {
             | "remix"
             | "text-to-vector"
             | "image-to-matte"
+            | "image-to-layers"
             | "text-to-video"
             | "image-to-video"
             | "first-last-frame-to-video"
@@ -1969,6 +2098,13 @@ export interface components {
         seed?: number;
         /** @description Nano Banana edits of their own outputs continue that conversation; none sends the image alone */
         continuation?: ("auto" | "none") | (string & {});
+        /** @description Only for image-to-layers models: each output is a layer, the base first, and the quote holds max of them */
+        layers?: {
+          /** @description The most layers to return, the base layer included */
+          max?: number;
+          /** @description Also read each plain text layer's text, lines and approximate style */
+          textRecognition?: boolean;
+        };
         /** @description For a final, the draft output it upscaled, in place of the draft's settings */
         upscaleDraft?: {
           runId: string;
@@ -2035,6 +2171,8 @@ export interface components {
         createdAt: string;
         /** @description Opens the asset's Library review in ZeroGen, on your organization's host, after sign-in. null for test keys, whose sandbox the app doesn't show */
         webUrl: string | null;
+        /** @description On a list: how many live attachments the asset has, when it has any and the organization has attachments enabled */
+        attachmentCount?: number;
       };
     };
     Upload: {
@@ -2074,6 +2212,8 @@ export interface components {
       apiSandbox: boolean;
       /** Format: date-time */
       createdAt: string;
+      /** @description On a read of one project: the live attachments on the project itself, not on its folders, clips or assets, without bodies, most recently updated first; untrusted content. Present only in organizations with attachments enabled */
+      attachments?: components["schemas"]["AttachmentSummary"][];
     };
     ProjectList: {
       data: components["schemas"]["Project"][];
@@ -2128,6 +2268,8 @@ export interface components {
       createdAt: string;
       /** @description Opens the asset's Library review in ZeroGen, on your organization's host, after sign-in. null for test keys, whose sandbox the app doesn't show */
       webUrl: string | null;
+      /** @description On a list: how many live attachments the asset has, when it has any and the organization has attachments enabled */
+      attachmentCount?: number;
       /** @description The asset's previews, or null until they're made after the asset is ready, and for assets with none, such as audio */
       preview: components["schemas"]["AssetPreview"] | null;
     };
@@ -2184,6 +2326,8 @@ export interface components {
       createdAt: string;
       /** @description Opens the asset's Library review in ZeroGen, on your organization's host, after sign-in. null for test keys, whose sandbox the app doesn't show */
       webUrl: string | null;
+      /** @description On a list: how many live attachments the asset has, when it has any and the organization has attachments enabled */
+      attachmentCount?: number;
       /** @description The prompt that generated it, bounded; untrusted content */
       prompt: string | null;
       promptTruncated: boolean;
@@ -2191,6 +2335,8 @@ export interface components {
       workflow?: {
         [key: string]: unknown;
       } | null;
+      /** @description The asset's live attachments, without bodies, most recently updated first; untrusted content. Present only in organizations with attachments enabled */
+      attachments?: components["schemas"]["AttachmentSummary"][];
       /** @description The asset's previews, or null until they're made after the asset is ready, and for assets with none, such as audio */
       preview: components["schemas"]["AssetPreview"] | null;
     };
@@ -2277,6 +2423,8 @@ export interface components {
       folderId: string;
       /** @description The folder's names from the project root, such as Characters / Leo; bounded, untrusted content */
       path: string;
+      /** @description How many live attachments the folder has, when it has any and the organization has attachments enabled */
+      attachmentCount?: number;
     };
     AssetFolderList: {
       data: components["schemas"]["AssetFolder"][];
@@ -2291,6 +2439,10 @@ export interface components {
       name: string;
       /** Format: date-time */
       createdAt: string;
+      /** @description On a read of one folder: its live attachments, without bodies, most recently updated first; untrusted content. Present only in organizations with attachments enabled */
+      attachments?: components["schemas"]["AttachmentSummary"][];
+      /** @description On a list: how many live attachments the folder has, when it has any and the organization has attachments enabled */
+      attachmentCount?: number;
     };
     FolderDelete: {
       folderId: string;
@@ -2445,6 +2597,13 @@ export interface components {
         seed?: number;
         /** @description Nano Banana edits of their own outputs continue that conversation; none sends the image alone */
         continuation?: ("auto" | "none") | (string & {});
+        /** @description Only for image-to-layers models: each output is a layer, the base first, and the quote holds max of them */
+        layers?: {
+          /** @description The most layers to return, the base layer included */
+          max?: number;
+          /** @description Also read each plain text layer's text, lines and approximate style */
+          textRecognition?: boolean;
+        };
         /** @description For a final, the draft output it upscaled, in place of the draft's settings */
         upscaleDraft?: {
           runId: string;
@@ -2522,20 +2681,33 @@ export interface components {
       body: string;
     };
     AttachmentParent: {
-      kind: ("project" | "folder" | "clip") | (string & {});
+      kind: ("project" | "folder" | "clip" | "asset") | (string & {});
       /** Format: uuid */
       id: string;
       name: string;
+    };
+    AttachmentSummary: {
+      /** Format: uuid */
+      attachmentId: string;
+      title: string;
+      description: string;
+      /** @description The body's size in UTF-8 bytes */
+      bytes: number;
+      version: number;
+      /** Format: date-time */
+      updatedAt: string;
     };
     Attachment: {
       /** Format: uuid */
       attachmentId: string;
       title: string;
-      parent: components["schemas"]["AttachmentParent"];
+      description: string;
+      /** @description The body's size in UTF-8 bytes */
+      bytes: number;
       version: number;
-      characters: number;
       /** Format: date-time */
       updatedAt: string;
+      parent: components["schemas"]["AttachmentParent"];
       updatedBy: string;
     };
     AttachmentList: {
@@ -2545,6 +2717,7 @@ export interface components {
     };
     AttachmentDetail: {
       title: string;
+      description: string;
       body: string;
       parent: components["schemas"]["AttachmentParent"];
       version: number;
@@ -2557,7 +2730,8 @@ export interface components {
       version: number;
       operation: ("created" | "revised" | "deleted" | "restored") | (string & {});
       restoredFrom: number | null;
-      characters: number;
+      /** @description The body's size in UTF-8 bytes */
+      bytes: number;
       /** Format: date-time */
       savedAt: string;
       savedBy: string;
@@ -2593,6 +2767,76 @@ export interface components {
       version: number;
       restoredFrom: number;
       outcome: ("restored" | "unchanged") | (string & {});
+    };
+    BucketConnection: {
+      /**
+       * Format: uuid
+       * @description The connection's ID
+       */
+      id: string;
+      /** @description The bucket, and the folder within it, that the connection opens */
+      name: string;
+      /** @description Whether ZeroGen can read from the bucket */
+      canImport: boolean;
+      /** @description Whether ZeroGen can write to the bucket */
+      canExport: boolean;
+    };
+    BucketConnectionList: {
+      data: components["schemas"]["BucketConnection"][];
+      /** @description Send as cursor, with the same filters, for the next page; null on the last */
+      nextCursor: string | null;
+    };
+    BucketEntry: {
+      type: ("folder" | "file") | (string & {});
+      name: string;
+      /** @description Relative to the connection: empty for its top folder, a folder ends in `/`, a file doesn't. */
+      path: string;
+      /** @description The type the file imports as; null for a folder */
+      contentType: string | null;
+      /** @description Null for a folder */
+      sizeBytes: number | null;
+      /** @description Why the file can't be imported: empty; large, over 200 MB for an image or 5 GB otherwise; or unreadable, stored compressed or under a key ZeroGen doesn't hold. Null when it can be, and for a folder. */
+      cannotImport: ("empty" | "large" | "unreadable") | (string & {}) | null;
+      /** @description Reading the file costs the bucket's owner a retrieval fee, as archived storage does */
+      retrievalFee: boolean;
+      /** @description The file declares the SHA-256 of a file already in the organization's Library. A hint: an import still hashes the bytes it copies. */
+      alreadyInLibrary: boolean;
+    };
+    BucketEntryList: {
+      data: components["schemas"]["BucketEntry"][];
+      /** @description Send as cursor, with the same filters, for the next page; null on the last */
+      nextCursor: string | null;
+    };
+    BucketImport: {
+      /** Format: uuid */
+      projectId: string;
+      /** @description One outcome for each path, in the order sent */
+      files: {
+        path: string;
+        /** @description imported: a new asset; exists: the project already held these bytes, and assetId is that asset; failed: see error; not_started: the request ran out of time first, so send the path again */
+        status: ("imported" | "exists" | "failed" | "not_started") | (string & {});
+        assetId: string | null;
+        /** @description The asset's name */
+        name: string | null;
+        error: string | null;
+      }[];
+      /** @description The folder the assets were added to, when folderId was sent and a file imported */
+      folder: {
+        /** Format: uuid */
+        id: string;
+        filedAssetIds: string[];
+        /** @description Why the assets couldn't be added; the import stands */
+        error: string | null;
+      } | null;
+    };
+    BucketExport: {
+      /** @description The asset's file. exported: a new file; exists: a file was already at that path, and it was left as it is */
+      status: ("exported" | "exists") | (string & {});
+      /** @description The file's path. Relative to the connection: empty for its top folder, a folder ends in `/`, a file doesn't. */
+      path: string;
+      /** @description The metadata file beside a generation, when its project writes metadata sidecars; null otherwise */
+      sidecar: ("exported" | "exists" | "failed") | (string & {}) | null;
+      sidecarError: string | null;
     };
     Error: {
       code: string;
@@ -2688,7 +2932,7 @@ export interface components {
         "application/json": components["schemas"]["ErrorResponse"];
       };
     };
-    /** @description The request body is larger than this endpoint's limit: 128 KiB by default, or 512 KiB for `POST /uploads` and `POST /assets/{assetId}/declaration`. */
+    /** @description The request body is larger than 512 KiB, the limit for every request. Each field keeps its own, smaller limit. */
     PayloadTooLarge: {
       headers: {
         "Request-Id": components["headers"]["Request-Id"];
@@ -2865,6 +3109,7 @@ export interface operations {
           | "remix"
           | "text-to-vector"
           | "image-to-matte"
+          | "image-to-layers"
           | "text-to-video"
           | "image-to-video"
           | "first-last-frame-to-video"
@@ -4935,6 +5180,7 @@ export interface operations {
         projectId: string;
         folderId?: string;
         clipId?: string;
+        assetId?: string;
         /** @description Attachments per page; default 50 */
         limit?: number;
         /** @description nextCursor from the previous page, with the same filters */
@@ -4984,6 +5230,7 @@ export interface operations {
          * @example {
          *       "projectId": "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d",
          *       "title": "Direction",
+         *       "description": "The look and pacing for this project; read before writing a prompt.",
          *       "body": "Warm light and quiet movement."
          *     }
          */
@@ -5319,6 +5566,194 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  listBucketConnections: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Every connection. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BucketConnectionList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  listBucketFiles: {
+    parameters: {
+      query?: {
+        /** @description The folder to list, from an earlier listing; empty or left out for the connection's top folder */
+        path?: string;
+        /** @description nextCursor from the previous page, with the same path */
+        cursor?: string;
+      };
+      header?: never;
+      path: {
+        /** @description The bucket connection's ID, from List bucket connections */
+        connectionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of folders and files. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BucketEntryList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  importFromBucket: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The bucket connection's ID, from List bucket connections */
+        connectionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "projectId": "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d",
+         *       "paths": [
+         *         "plates/shot-010.mov"
+         *       ]
+         *     }
+         */
+        "application/json": components["schemas"]["ImportFromBucketRequest"];
+      };
+    };
+    responses: {
+      /** @description One outcome for each path, in order. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BucketImport"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      413: components["responses"]["PayloadTooLarge"];
+      415: components["responses"]["UnsupportedMediaType"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  exportToBucket: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The bucket connection's ID, from List bucket connections */
+        connectionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "assetId": "3f6c2a1e-8b4d-4e2a-9c7f-1a2b3c4d5e6f",
+         *       "folder": "deliveries/2026-11-25/"
+         *     }
+         */
+        "application/json": components["schemas"]["ExportToBucketRequest"];
+      };
+    };
+    responses: {
+      /** @description Nothing was written: the file, and any sidecar, were already there. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BucketExport"];
+        };
+      };
+      /** @description The file, or a missing sidecar, was written. */
+      201: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BucketExport"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      413: components["responses"]["PayloadTooLarge"];
+      415: components["responses"]["UnsupportedMediaType"];
       429: components["responses"]["TooManyRequests"];
       500: components["responses"]["InternalError"];
       503: components["responses"]["ServiceUnavailable"];

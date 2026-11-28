@@ -2,6 +2,7 @@ import { storageError, ZeroGenConnectionError, ZeroGenError } from "./errors.js"
 import { Page, type PageBody, PagePromise } from "./pagination.js";
 import { Assets } from "./resources/assets.js";
 import { Attachments } from "./resources/attachments.js";
+import { BucketConnections } from "./resources/bucket-connections.js";
 import { Folders } from "./resources/folders.js";
 import { Labels } from "./resources/labels.js";
 import { Luts } from "./resources/luts.js";
@@ -79,6 +80,7 @@ export class ZeroGen {
   readonly namingPresets: NamingPresets;
   readonly skills: Skills;
   readonly attachments: Attachments;
+  readonly bucketConnections: BucketConnections;
   readonly #apiKey: string;
   readonly #fetch: (input: string, init: RequestInit) => Promise<Response>;
   readonly #headers: Record<string, string>;
@@ -106,6 +108,7 @@ export class ZeroGen {
     this.namingPresets = new NamingPresets(this);
     this.skills = new Skills(this);
     this.attachments = new Attachments(this);
+    this.bucketConnections = new BucketConnections(this);
   }
 
   /** The API key, the organization it belongs to, and what it can do. */

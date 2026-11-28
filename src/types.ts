@@ -75,6 +75,8 @@ export type Skill = Schemas["Skill"];
 export type SkillDetail = Schemas["SkillDetail"];
 export type Attachment = Schemas["Attachment"];
 export type AttachmentParent = Schemas["AttachmentParent"];
+/** An attachment as a read of its project, folder or asset lists it: no body. */
+export type AttachmentSummary = Schemas["AttachmentSummary"];
 export type AttachmentDetail = Schemas["AttachmentDetail"];
 export type AttachmentVersion = Schemas["AttachmentVersion"];
 export type CreateAttachmentRequest = Schemas["CreateAttachmentRequest"];
@@ -84,6 +86,12 @@ export type AttachmentCreate = Schemas["AttachmentCreate"];
 export type AttachmentRevise = Schemas["AttachmentRevise"];
 export type AttachmentDelete = Schemas["AttachmentDelete"];
 export type AttachmentRestore = Schemas["AttachmentRestore"];
+export type BucketConnection = Schemas["BucketConnection"];
+export type BucketEntry = Schemas["BucketEntry"];
+export type BucketImport = Schemas["BucketImport"];
+export type BucketExport = Schemas["BucketExport"];
+export type ImportFromBucketRequest = Schemas["ImportFromBucketRequest"];
+export type ExportToBucketRequest = Schemas["ExportToBucketRequest"];
 export type ApiError = Schemas["Error"];
 /** More facts about an error; each code says which it carries. */
 export type ErrorDetails = NonNullable<ApiError["details"]>;
@@ -139,6 +147,7 @@ export type AttachmentListQuery = Omit<Query<"listAttachments">, "projectId">;
 export type AttachmentGetQuery = Query<"getAttachment">;
 export type AttachmentDeleteQuery = Query<"deleteAttachment">;
 export type AttachmentVersionListQuery = Query<"listAttachmentVersions">;
+export type BucketFileListQuery = Query<"listBucketFiles">;
 
 /**
  * The recipe form with the step `Has` and without `Lacks`. Forms are told

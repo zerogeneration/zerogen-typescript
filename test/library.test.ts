@@ -180,9 +180,22 @@ describe("Library", () => {
       ],
       [
         "POST /attachments",
-        (z) => z.attachments.create({ projectId: "p1", title: "Brief", body: "Moody" }),
+        (z) =>
+          z.attachments.create({
+            projectId: "p1",
+            assetId: "a1",
+            title: "Brief",
+            description: "The look; read before prompting.",
+            body: "Moody",
+          }),
         "/attachments",
-        { projectId: "p1", title: "Brief", body: "Moody" },
+        {
+          projectId: "p1",
+          assetId: "a1",
+          title: "Brief",
+          description: "The look; read before prompting.",
+          body: "Moody",
+        },
       ],
       [
         "GET /attachments/t1?version=2",
@@ -191,9 +204,9 @@ describe("Library", () => {
       ],
       [
         "PATCH /attachments/t1",
-        (z) => z.attachments.revise("t1", { expectedVersion: 2, body: "Brighter" }),
+        (z) => z.attachments.revise("t1", { expectedVersion: 2, title: "Look", body: "Brighter" }),
         "/attachments/t1",
-        { expectedVersion: 2, body: "Brighter" },
+        { expectedVersion: 2, title: "Look", body: "Brighter" },
       ],
       [
         "DELETE /attachments/t1",
@@ -210,6 +223,29 @@ describe("Library", () => {
         "GET /attachments/t1/versions",
         (z) => z.attachments.versions("t1"),
         "/attachments/t1/versions",
+      ],
+      ["GET /bucket-connections", (z) => z.bucketConnections.list(), "/bucket-connections"],
+      [
+        "GET /bucket-connections/b1/files?path=SH010%2F",
+        (z) => z.bucketConnections.files("b1", { path: "SH010/" }),
+        "/bucket-connections/b1/files?path=SH010%2F",
+      ],
+      [
+        "POST /bucket-connections/b1/import",
+        (z) =>
+          z.bucketConnections.importFiles("b1", {
+            projectId: "p1",
+            paths: ["a.png", "b.png"],
+            folderId: "f1",
+          }),
+        "/bucket-connections/b1/import",
+        { projectId: "p1", paths: ["a.png", "b.png"], folderId: "f1" },
+      ],
+      [
+        "POST /bucket-connections/b1/export",
+        (z) => z.bucketConnections.exportAsset("b1", { assetId: "a1", folder: "out" }),
+        "/bucket-connections/b1/export",
+        { assetId: "a1", folder: "out" },
       ],
     ];
     for (const [name, call, path, body] of cases) {
@@ -565,10 +601,14 @@ describe("Library lists", () => {
       ["/naming-presets?limit=1&projectId=p1", (z) => z.namingPresets.list("p1", { limit: 1 })],
       ["/labels?limit=1", (z) => z.labels.list({ limit: 1 })],
       [
-        "/attachments?clipId=c1&limit=1&projectId=p1",
-        (z) => z.attachments.list("p1", { clipId: "c1", limit: 1 }),
+        "/attachments?assetId=a1&limit=1&projectId=p1",
+        (z) => z.attachments.list("p1", { assetId: "a1", limit: 1 }),
       ],
       ["/attachments/t1/versions?limit=1", (z) => z.attachments.versions("t1", { limit: 1 })],
+      [
+        "/bucket-connections/b1/files?path=SH010%2F",
+        (z) => z.bucketConnections.files("b1", { path: "SH010/" }),
+      ],
     ];
     for (const [path, list] of lists) {
       const { fetch, calls } = fakeFetch(
