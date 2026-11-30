@@ -122,8 +122,8 @@ const tiles = page.data.map((asset) => ({
 ```
 
 `image96Url` and `image512Url` are WebP images up to 96 and 512 pixels wide.
-`videoUrl` is a silent WebM clip of a video's first six seconds; it's null for
-other assets and until the clip is made. `preview` itself is null until the
+`videoUrl` is the whole video as WebM with sound, up to 854×480 and never
+larger than the original; it's null for other assets and until it's made. `preview` itself is null until the
 images are made, and for assets with none, such as audio.
 
 The URLs are signed storage URLs, so load them without your API key: a

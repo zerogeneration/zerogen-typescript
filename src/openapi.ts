@@ -1099,7 +1099,7 @@ export interface paths {
     put?: never;
     /**
      * Export an asset to a bucket
-     * @description Writes one asset of up to 5 GB into a folder of a connection, as a file named after the asset and its ID. It never overwrites or deletes a file: if one is already at that path, it is left as it is and `status` is `exists`. When the asset's project writes metadata sidecars, a generation also gets a JSON file beside it, written when missing even if the asset's file was there. A connection that has lost its access, or can only import, answers 409; a busy storage service, or a file that needs longer than one request, answers 503. Exporting charges nothing. Requires bucket connections enabled for the organization; test keys are refused.
+     * @description Writes one asset of up to 5 GB into a folder of a connection, as a file with the asset's download name. It never overwrites or deletes a file: if one is already at that path, it is left as it is and `status` is `exists`. When the asset's project writes metadata sidecars, a generation also gets a JSON file beside it, written when missing even if the asset's file was there. A connection that has lost its access, or can only import, answers 409; a busy storage service, or a file that needs longer than one request, answers 503. Exporting charges nothing. Requires bucket connections enabled for the organization; test keys are refused.
      *
      *     Needs the `external:export` scope.
      */
@@ -2346,7 +2346,7 @@ export interface components {
       image96Url: string;
       /** @description A WebP image up to 512 pixels wide */
       image512Url: string;
-      /** @description For a video, a silent WebM clip of its first six seconds, up to 854×480; null for other assets and until it's made */
+      /** @description For a video, the whole video as WebM with sound, up to 854×480 and never larger than the original; null for other assets and until it's made */
       videoUrl: string | null;
       /**
        * Format: date-time

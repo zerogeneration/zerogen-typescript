@@ -32,6 +32,8 @@ customer buckets.
   export assets to them, with the `external:import` and `external:export`
   scopes.
 - `CreateRunRequest` has `layers`, for image-to-layers models.
+- A video's preview `videoUrl` is the whole video with sound, no longer a
+  silent six-second clip.
 - Types from the current API, including new models.
 
 ## 0.4.0
