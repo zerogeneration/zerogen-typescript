@@ -1,11 +1,11 @@
-import type { ApiError, ErrorDetails, ErrorReason } from "./types.js";
+import type { ApiError, ErrorDetails, ErrorReason, Upload } from "./types.js";
 
 /**
  * An error response from the ZeroGen API. Branch on `code` and `reason`, which
  * are stable; `message` is for people and can change.
  */
 export class ZeroGenError extends Error {
-  override readonly name = "ZeroGenError";
+  override readonly name: string = "ZeroGenError";
   /** The HTTP status. */
   readonly status: number;
   readonly code: string;
@@ -58,6 +58,33 @@ export class ZeroGenError extends Error {
 
 function isRecord(value: unknown): value is ErrorDetails {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * An upload ended `failed`. Its `code`, `message`, `param`, `details` and
+ * `reason` are the upload's `error`, and `upload` is the failed upload. Its
+ * `status` is the HTTP status of the response that reported the failure,
+ * usually 200. A failed upload can't be completed again: upload the file again.
+ */
+export class UploadFailedError extends ZeroGenError {
+  override readonly name: string = "UploadFailedError";
+  /** The upload, with `status: "failed"` and its `error`. */
+  readonly upload: Upload;
+
+  constructor(upload: Upload, status: number, headers: Headers) {
+    super(
+      status,
+      upload.error ?? {
+        code: "internal",
+        message: `Upload ${upload.id} failed.`,
+        param: null,
+        retryable: false,
+        details: null,
+      },
+      headers,
+    );
+    this.upload = upload;
+  }
 }
 
 /** The request got no response: the connection failed or the request timed out. */

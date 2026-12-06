@@ -2,7 +2,7 @@ import { ZeroGen } from "./client.js";
 
 export type { ClientOptions, RequestOptions } from "./client.js";
 export type { AssetFile } from "./download.js";
-export { ZeroGenConnectionError, ZeroGenError } from "./errors.js";
+export { UploadFailedError, ZeroGenConnectionError, ZeroGenError } from "./errors.js";
 export {
   DeviceLogin,
   LoginError,
@@ -17,7 +17,12 @@ export { Page, PagePromise } from "./pagination.js";
 export type { AssetGetOptions } from "./resources/assets.js";
 export type { EnsurePathOptions } from "./resources/folders.js";
 export { hasEnded, type WaitOptions } from "./resources/runs.js";
-export type { ReadyUpload, UploadFileOptions, UploadSource } from "./resources/uploads.js";
+export type {
+  ReadyUpload,
+  UploadFileOptions,
+  UploadResumeOptions,
+  UploadSource,
+} from "./resources/uploads.js";
 export type * from "./types.js";
 export { VERSION } from "./version.js";
 export { ZeroGen };

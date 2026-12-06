@@ -1,5 +1,55 @@
 # Changelog
 
+## Unreleased
+
+Recoverable uploads. `uploads.upload` works both with the API that completes
+an upload at once and with the one that sends large files in parts and
+completes them in the background, so code that calls it keeps working.
+
+### Migrating from 0.6.1
+
+Only types change, and what `uploads.complete` can resolve with.
+
+| 0.6.1                                                      | Unreleased                                                                                                               |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `Upload["upload"]`, one PUT with `url`                     | an `UploadTarget`: `UploadSingleTarget` with `url`, or `UploadPartsTarget`. Check `"url" in target` before reading `url` |
+| `Upload["status"]`, `upload_required` or `ready`           | it can also be `processing` or `failed`                                                                                  |
+| `uploads.complete(uploadId)` resolving with a ready upload | it can resolve `processing`; pass `wait`, or read it with `uploads.get`                                                  |
+
+### Changes
+
+- `uploads.upload` sends a file larger than 64 MiB in parts,
+  `partConcurrency` at a time, 4 by default. It reads each part from the file
+  as it sends it.
+- Retries:
+  - Connection and server errors retry up to `maxRetries`; a `403` never
+    does.
+  - A part that storage refuses with `403`, or whose URL is within 30 seconds
+    of expiring, gets a new target, which lists only the parts storage doesn't
+    have. `upload` gives up after 3 new targets in a row that store no part.
+  - Parts that completing reports missing are sent again, for at most 3
+    completes.
+- `upload` completes with `wait`, then reads the upload while the API answers
+  `202`, until it's ready or failed. A failed upload throws
+  `UploadFailedError`, a `ZeroGenError` that carries the failed `upload`. Its
+  `status` is the HTTP status of the response that reported the failure,
+  usually 200.
+- `onCreated` hands you the upload before any bytes move.
+  `uploads.resume(uploadId, file)` finishes it within 24 hours, sending only
+  the missing parts. `resume` never declares: `declarationRecorded` says
+  whether the upload has a declaration.
+- `uploads.reissueTarget` signs an upload's target again. `uploads.complete`
+  and `uploads.get` take `wait`. Each `complete` attempt may take 15 minutes
+  by default.
+- Against an API without recoverable uploads, `complete` answers ready at
+  once, and a target that expires fails with a message saying the API can't
+  sign a new one.
+- Uploads work the same with an API key or a sign-in, and with the
+  `organization` option. Requests to storage carry neither your credential
+  nor `ZeroGen-Organization`.
+- Types: `Upload["error"]`, `UploadTarget`, `UploadSingleTarget`,
+  `UploadPartsTarget`, `UploadPart` and `UploadResumeOptions`.
+
 ## 0.6.1
 
 - Sign in with ZeroGen works against production without a client ID:

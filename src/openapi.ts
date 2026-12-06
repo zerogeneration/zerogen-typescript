@@ -219,7 +219,7 @@ export interface paths {
     put?: never;
     /**
      * Create an upload
-     * @description Starts an upload into the Library. PUT the file's exact bytes to the returned target, then complete the upload. With `sha256`, an identical file already in the project comes back ready, with nothing to send. The JSON request body is limited to 512 KiB; a workflow is limited to 256 KiB serialized UTF-8.
+     * @description Starts an upload into the Library. Send the file's exact bytes to the returned target, in one PUT or, for a file larger than 64 MiB, one PUT per part, then complete the upload. With `sha256`, an identical file already in the project comes back ready, with nothing to send. A retry with the same `Idempotency-Key` returns the upload as it is now, with a freshly signed target while it still waits for bytes. The JSON request body is limited to 512 KiB; a workflow is limited to 256 KiB serialized UTF-8.
      *
      *     Needs the `uploads:create` scope.
      */
@@ -239,13 +239,35 @@ export interface paths {
     };
     /**
      * Read an upload
-     * @description One of the caller's uploads and, once ready, its Library asset.
+     * @description One of the caller's uploads: whether it waits for bytes, is processing, is ready with its Library asset, or failed with the reason. It never carries a target; request one with `POST /uploads/{uploadId}/target`. Send `Prefer: wait=N` to hold the response while it processes.
      *
      *     Needs the `uploads:create` scope.
      */
     get: operations["getUpload"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/uploads/{uploadId}/target": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Request a new upload target
+     * @description Signs a pending upload's target again: after `expiresAt` passes, or to resume a transfer. A single-file upload gets a fresh PUT. An upload in parts gets a PUT for each part not yet stored at its full size, so a resumed transfer sends only what is missing; parts already stored are kept. An upload that no longer waits for bytes returns `409 invalid_state`. Takes no body.
+     *
+     *     Needs the `uploads:create` scope.
+     */
+    post: operations["reissueUploadTarget"];
     delete?: never;
     options?: never;
     head?: never;
@@ -263,7 +285,7 @@ export interface paths {
     put?: never;
     /**
      * Complete an upload
-     * @description Checks the uploaded bytes and makes them a Library asset to use as a run input. Completing again returns the same asset. Takes no body.
+     * @description Checks that the bytes are stored, assembling an upload's parts, and answers `processing` while ZeroGen makes them a Library asset to use as a run input. Read the upload until it is `ready` or `failed`, or send `Prefer: wait=N` to hold the response. Missing or wrong-sized parts return `400 validation_failed` with `details.missingParts`, and the upload keeps waiting for them. Completing again is safe: it returns the upload as it stands, and restarts a completion that stopped. Takes no body.
      *
      *     Needs the `uploads:create` scope.
      */
@@ -2211,21 +2233,50 @@ export interface components {
       projectId: string;
       /** @description The declared upload's run, or null when none was created */
       runId: string | null;
-      /** @description upload_required: PUT the bytes, then complete; ready: the asset can be used */
-      status: ("upload_required" | "ready") | (string & {});
+      /** @description upload_required: send the bytes, then complete; processing: completing; ready: the asset can be used; failed: see error, then upload the file again */
+      status: ("upload_required" | "processing" | "ready" | "failed") | (string & {});
       /** @description Once ready, the Library asset to send as a run input; an identical file already in the project is reused */
       inputAssetId: string | null;
-      /** @description Where to PUT the file's exact bytes, with these headers, before expiresAt */
-      upload: {
-        method: "PUT" | (string & {});
-        url: string;
-        headers: {
-          [key: string]: string;
-        };
-        /** Format: date-time */
-        expiresAt: string;
-      } | null;
-      /** @description Whether the asset was added to the folder named at create, answered when the upload becomes ready; null when no folder was named, before then, and on a later read */
+      /** @description Where to send the file's bytes: one PUT, or one PUT per part for a file larger than 64 MiB. Only creating the upload and requesting a target return it. */
+      upload:
+        | {
+            method: "PUT" | (string & {});
+            url: string;
+            headers: {
+              [key: string]: string;
+            };
+            /**
+             * Format: date-time
+             * @description Start every PUT before this time. Request a new target with POST /v1/uploads/{uploadId}/target if it passes.
+             */
+            expiresAt: string;
+          }
+        | {
+            method: "PUT" | (string & {});
+            /** @description The size of every part but the last, which holds the rest of the file */
+            partSizeBytes: number;
+            /** @description How many parts the file is sent in */
+            partCount: number;
+            /** @description The parts still to send: PUT each part's sizeBytes bytes, read from offsetBytes in the file, to its url. Parts can go in any order and at once. Sending a part again replaces it. */
+            parts: {
+              partNumber: number;
+              offsetBytes: number;
+              sizeBytes: number;
+              url: string;
+            }[];
+            headers: {
+              [key: string]: string;
+            };
+            /**
+             * Format: date-time
+             * @description Start every PUT before this time. Request a new target with POST /v1/uploads/{uploadId}/target if it passes.
+             */
+            expiresAt: string;
+          }
+        | null;
+      /** @description Why the upload failed, once status is failed; otherwise null */
+      error: components["schemas"]["Error"] | null;
+      /** @description Whether the asset was added to the folder named at create, once the upload is ready; null when no folder was named and before then */
       folder: {
         id: string;
         filed: boolean;
@@ -3032,7 +3083,7 @@ export interface components {
         "application/json": components["schemas"]["ErrorResponse"];
       };
     };
-    /** @description idempotency_conflict: the Idempotency-Key was used for a different request. idempotency_in_progress: the first request with this key hasn't finished. invalid_state: the request can't go ahead as things stand, such as a run that needs a person's approval in ZeroGen, an upload that can't take a declaration, or a naming preset that changed since it was read. version_conflict: the resource isn't at the version the request expected; details.currentVersion says which it is. */
+    /** @description idempotency_conflict: the Idempotency-Key was used for a different request. idempotency_in_progress: the first request with this key hasn't finished. invalid_state: the request can't go ahead as things stand, such as a run that needs a person's approval in ZeroGen, an upload that can't take a declaration or a new target, or a naming preset that changed since it was read. version_conflict: the resource isn't at the version the request expected; details.currentVersion says which it is. */
     Conflict: {
       headers: {
         "Request-Id": components["headers"]["Request-Id"];
@@ -3117,7 +3168,7 @@ export interface components {
     Organization: string;
     /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
     IdempotencyKey: string;
-    /** @description wait=N holds the response up to N seconds (at most 60) until the run ends. */
+    /** @description wait=N holds the response up to N seconds (at most 60) until the run ends, or until the upload is ready or failed. */
     Prefer: string;
   };
   requestBodies: never;
@@ -3451,7 +3502,7 @@ export interface operations {
         "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-        /** @description wait=N holds the response up to N seconds (at most 60) until the run ends. */
+        /** @description wait=N holds the response up to N seconds (at most 60) until the run ends, or until the upload is ready or failed. */
         Prefer?: components["parameters"]["Prefer"];
       };
       path?: never;
@@ -3527,7 +3578,7 @@ export interface operations {
       header?: {
         /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
         "ZeroGen-Organization"?: components["parameters"]["Organization"];
-        /** @description wait=N holds the response up to N seconds (at most 60) until the run ends. */
+        /** @description wait=N holds the response up to N seconds (at most 60) until the run ends, or until the upload is ready or failed. */
         Prefer?: components["parameters"]["Prefer"];
       };
       path: {
@@ -3702,7 +3753,7 @@ export interface operations {
           "application/json": components["schemas"]["Upload"];
         };
       };
-      /** @description PUT the bytes, then complete. */
+      /** @description Send the bytes, then complete. */
       201: {
         headers: {
           "Request-Id": components["headers"]["Request-Id"];
@@ -3735,6 +3786,8 @@ export interface operations {
       header?: {
         /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
         "ZeroGen-Organization"?: components["parameters"]["Organization"];
+        /** @description wait=N holds the response up to N seconds (at most 60) until the run ends, or until the upload is ready or failed. */
+        Prefer?: components["parameters"]["Prefer"];
       };
       path: {
         /** @description The upload's ID, as create returned it */
@@ -3751,6 +3804,21 @@ export interface operations {
           "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
           "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
           "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Preference-Applied": components["headers"]["Preference-Applied"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Upload"];
+        };
+      };
+      /** @description With `Prefer: wait`, the upload was still processing when the wait ran out. */
+      202: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Preference-Applied": components["headers"]["Preference-Applied"];
           [name: string]: unknown;
         };
         content: {
@@ -3766,7 +3834,7 @@ export interface operations {
       503: components["responses"]["ServiceUnavailable"];
     };
   };
-  completeUpload: {
+  reissueUploadTarget: {
     parameters: {
       query?: never;
       header?: {
@@ -3783,7 +3851,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description The ready upload. */
+      /** @description The upload with its new target. */
       200: {
         headers: {
           "Request-Id": components["headers"]["Request-Id"];
@@ -3791,6 +3859,67 @@ export interface operations {
           "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
           "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
           "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Upload"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      413: components["responses"]["PayloadTooLarge"];
+      415: components["responses"]["UnsupportedMediaType"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  completeUpload: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+        /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+        /** @description wait=N holds the response up to N seconds (at most 60) until the run ends, or until the upload is ready or failed. */
+        Prefer?: components["parameters"]["Prefer"];
+      };
+      path: {
+        /** @description The upload's ID, as create returned it */
+        uploadId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The upload is ready or failed. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          "Preference-Applied": components["headers"]["Preference-Applied"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Upload"];
+        };
+      };
+      /** @description The upload is processing. */
+      202: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          "Preference-Applied": components["headers"]["Preference-Applied"];
           [name: string]: unknown;
         };
         content: {
@@ -4179,7 +4308,7 @@ export interface operations {
         "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-        /** @description wait=N holds the response up to N seconds (at most 60) until the run ends. */
+        /** @description wait=N holds the response up to N seconds (at most 60) until the run ends, or until the upload is ready or failed. */
         Prefer?: components["parameters"]["Prefer"];
       };
       path: {

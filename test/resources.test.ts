@@ -256,7 +256,7 @@ describe("uploads", () => {
             method: "PUT",
             url: "https://storage.example.com/u1",
             headers: { "Content-Type": "image/png" },
-            expiresAt: "2026-10-25T00:00:00.000Z",
+            expiresAt: "2099-01-01T00:00:00.000Z",
           },
         },
         201,
