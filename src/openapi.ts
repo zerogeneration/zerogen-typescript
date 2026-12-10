@@ -12,8 +12,8 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Read the calling key
-     * @description The calling API key, its organization and its owner. `scopes` lists what the key can do now: its scopes that the owner's role still allows.
+     * Read the calling credential
+     * @description The calling API key or app, the organization the request acts in, every organization the credential can act in, and the person it acts as. `scopes` lists what the credential can do now: its scopes that the person's role still allows. Name one of `organizations` in `ZeroGen-Organization` to act there.
      *
      *     Needs no scope.
      */
@@ -574,7 +574,7 @@ export interface paths {
     post?: never;
     /**
      * Delete a folder
-     * @description Deletes a folder and its subfolders. Choose assets=keep to preserve assets or assets=trash to send them to Recently deleted, including assets in other folders. Only admins can delete LucidLink-linked folders. The response's eventId can undo your deletion within one hour. Requires the explicitly granted library:delete scope; test keys cannot delete folders.
+     * @description Deletes a folder and its subfolders. Choose assets=keep to preserve assets or assets=trash to send them to Recently deleted, including assets in other folders. Only admins can delete LucidLink-linked folders. The response's eventId can undo your deletion within 30 days. Requires the explicitly granted library:delete scope; test keys cannot delete folders.
      *
      *     Needs the `library:delete` scope.
      */
@@ -601,7 +601,7 @@ export interface paths {
     put?: never;
     /**
      * Undo a folder deletion
-     * @description Undoes your own folder deletion by its eventId alone, within one hour. Restores folders, placements and assets still trashed by that deletion. Requires library:organize. Test keys cannot restore folders.
+     * @description Undoes your own folder deletion by its eventId alone, within 30 days. Restores folders, placements and assets still trashed by that deletion. Requires library:organize. Test keys cannot restore folders.
      *
      *     Needs the `library:organize` scope.
      */
@@ -1821,6 +1821,7 @@ export interface components {
       folder?: string;
     };
     Me: {
+      /** @description The calling API key; null when an app's access token calls */
       apiKey: {
         id: string;
         name: string;
@@ -1832,16 +1833,32 @@ export interface components {
         createdAt: string;
         /** @description When the key stops working; null for never */
         expiresAt: string | null;
-      };
+      } | null;
+      /** @description The app whose access token calls, acting for its signed-in person; null for an API key */
+      app: {
+        /** @description The app's OAuth client ID */
+        clientId: string;
+        name: string;
+        /** @description A test app runs as a test key does, in its person's sandbox */
+        mode: ("live" | "test") | (string & {});
+        /** @description What this app can do here now: the scopes its person consented to, that the app is registered for and the person's role allows */
+        scopes: string[];
+      } | null;
+      /** @description The organization this request acts in */
       organization: {
         id: string;
         name: string;
       };
-      /** @description The key's owner, whom it acts as */
+      /** @description Every organization this credential can act in: an API key's own, or those the person selected when signing in to the app. Name one in the ZeroGen-Organization header. */
+      organizations: {
+        id: string;
+        name: string;
+      }[];
+      /** @description The person the credential acts as: the key's owner or the app's signed-in person */
       user: {
         id: string;
       };
-      /** @description Test keys only: the project every request of the key is confined to */
+      /** @description Test keys and apps only: the project every request is confined to */
       sandbox: {
         projectId: string;
       } | null;
@@ -2047,7 +2064,7 @@ export interface components {
       };
       /** @description Who made it; null when ZeroGen recorded no one */
       createdBy: components["schemas"]["Creator"] | null;
-      /** @description Where it was made: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key); null with createdBy */
+      /** @description Where it was made: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key or a signed-in app); null with createdBy */
       createdVia: ("web" | "agent" | "mcp" | "api") | (string & {}) | null;
       /** Format: date-time */
       createdAt: string;
@@ -2147,7 +2164,7 @@ export interface components {
         outputIndex: number | null;
         /** @description Who made it: the run's creator for a generated or derived asset, the uploader for an upload; null when ZeroGen recorded no one */
         createdBy: components["schemas"]["Creator"] | null;
-        /** @description Where it was made: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key); null with createdBy */
+        /** @description Where it was made: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key or a signed-in app); null with createdBy */
         createdVia: ("web" | "agent" | "mcp" | "api") | (string & {}) | null;
         /** @description Untrusted external upload provenance, or null when no declaration exists. */
         declared: {
@@ -2244,7 +2261,7 @@ export interface components {
       outputIndex: number | null;
       /** @description Who made it: the run's creator for a generated or derived asset, the uploader for an upload; null when ZeroGen recorded no one */
       createdBy: components["schemas"]["Creator"] | null;
-      /** @description Where it was made: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key); null with createdBy */
+      /** @description Where it was made: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key or a signed-in app); null with createdBy */
       createdVia: ("web" | "agent" | "mcp" | "api") | (string & {}) | null;
       /** @description Untrusted external upload provenance, or null when no declaration exists. */
       declared: {
@@ -2302,7 +2319,7 @@ export interface components {
       outputIndex: number | null;
       /** @description Who made it: the run's creator for a generated or derived asset, the uploader for an upload; null when ZeroGen recorded no one */
       createdBy: components["schemas"]["Creator"] | null;
-      /** @description Where it was made: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key); null with createdBy */
+      /** @description Where it was made: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key or a signed-in app); null with createdBy */
       createdVia: ("web" | "agent" | "mcp" | "api") | (string & {}) | null;
       /** @description Untrusted external upload provenance, or null when no declaration exists. */
       declared: {
@@ -2546,7 +2563,7 @@ export interface components {
       };
       /** @description Who made it; null when ZeroGen recorded no one */
       createdBy: components["schemas"]["Creator"] | null;
-      /** @description Where it was made: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key); null with createdBy */
+      /** @description Where it was made: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key or a signed-in app); null with createdBy */
       createdVia: ("web" | "agent" | "mcp" | "api") | (string & {}) | null;
       /** Format: date-time */
       createdAt: string;
@@ -2869,7 +2886,7 @@ export interface components {
         "application/json": components["schemas"]["ErrorResponse"];
       };
     };
-    /** @description invalid_api_key: the key is missing, revoked or expired. */
+    /** @description invalid_api_key: the key is missing, revoked or expired. invalid_token: the app's access token is invalid, expired or signed out; refresh it or sign in again. */
     Unauthorized: {
       headers: {
         "Request-Id": components["headers"]["Request-Id"];
@@ -2893,7 +2910,7 @@ export interface components {
         "application/json": components["schemas"]["ErrorResponse"];
       };
     };
-    /** @description permission_denied: the key can't do this. details.reason says why: scope_required, role_required, not_creator, feature_not_enabled, early_access, test_key_sandbox, browser_request. For scope_required, details.scope names the scope. */
+    /** @description permission_denied: the caller can't do this. details.reason says why: scope_required, role_required, not_creator, feature_not_enabled, early_access, test_key_sandbox, browser_request. For scope_required, details.scope names the scope. organization_not_selected: ZeroGen-Organization names an organization the credential can't act in. */
     Forbidden: {
       headers: {
         "Request-Id": components["headers"]["Request-Id"];
@@ -3000,6 +3017,8 @@ export interface components {
     };
   };
   parameters: {
+    /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+    Organization: string;
     /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
     IdempotencyKey: string;
     /** @description wait=N holds the response up to N seconds (at most 60) until the run ends. */
@@ -3027,7 +3046,7 @@ export interface components {
     Deprecation: string;
     /** @description When the deprecated model stops accepting requests (HTTP date). */
     Sunset: string;
-    /** @description Bearer realm="ZeroGen API". */
+    /** @description Bearer realm="ZeroGen API", with resource_metadata naming where an app discovers how to sign in, and error="invalid_token" when an access token was refused. */
     "WWW-Authenticate": string;
   };
   pathItems: never;
@@ -3037,13 +3056,16 @@ export interface operations {
   getMe: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path?: never;
       cookie?: never;
     };
     requestBody?: never;
     responses: {
-      /** @description The calling key. */
+      /** @description The calling credential. */
       200: {
         headers: {
           "Request-Id": components["headers"]["Request-Id"];
@@ -3069,7 +3091,10 @@ export interface operations {
         /** @description Also report this project's monthly budget */
         projectId?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -3141,7 +3166,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -3171,7 +3199,10 @@ export interface operations {
   getModel: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The company that makes the model, such as `google` */
         vendor: string;
@@ -3212,6 +3243,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -3282,7 +3315,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -3314,6 +3350,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
         /** @description wait=N holds the response up to N seconds (at most 60) until the run ends. */
@@ -3390,6 +3428,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description wait=N holds the response up to N seconds (at most 60) until the run ends. */
         Prefer?: components["parameters"]["Prefer"];
       };
@@ -3446,6 +3486,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -3488,7 +3530,10 @@ export interface operations {
   getRunOutputDownload: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The run's ID */
         id: string;
@@ -3525,6 +3570,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -3588,7 +3635,10 @@ export interface operations {
   getUpload: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The upload's ID, as create returned it */
         id: string;
@@ -3623,6 +3673,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -3668,7 +3720,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -3698,7 +3753,10 @@ export interface operations {
   getProject: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The project's ID */
         projectId: string;
@@ -3757,7 +3815,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -3791,7 +3852,10 @@ export interface operations {
         /** @description Include an upload's untrusted workflow recipe. */
         includeWorkflow?: boolean;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The asset's ID */
         assetId: string;
@@ -3826,6 +3890,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -3867,6 +3933,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -3918,6 +3986,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -3959,6 +4029,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -4004,6 +4076,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
         /** @description wait=N holds the response up to N seconds (at most 60) until the run ends. */
@@ -4086,7 +4160,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The asset's ID */
         assetId: string;
@@ -4125,7 +4202,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The asset's ID */
         assetId: string;
@@ -4159,7 +4239,10 @@ export interface operations {
   getAssetDownload: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The asset's ID */
         assetId: string;
@@ -4198,7 +4281,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The asset's ID */
         assetId: string;
@@ -4239,7 +4325,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -4271,6 +4360,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -4333,7 +4424,10 @@ export interface operations {
   getFolder: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The folder's ID */
         folderId: string;
@@ -4371,6 +4465,8 @@ export interface operations {
         assets: "keep" | "trash";
       };
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -4412,6 +4508,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -4462,6 +4560,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -4504,6 +4604,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -4556,6 +4658,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -4609,6 +4713,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -4667,7 +4773,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -4699,6 +4808,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -4792,7 +4903,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -4829,7 +4943,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -4860,6 +4977,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -4906,7 +5025,10 @@ export interface operations {
   getLabel: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The label's ID */
         labelId: string;
@@ -4941,6 +5063,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -4992,6 +5116,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -5033,6 +5159,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -5074,6 +5202,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -5126,6 +5256,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -5186,7 +5318,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -5218,6 +5353,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -5283,7 +5420,10 @@ export interface operations {
       query?: {
         version?: number;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The attachment's ID */
         attachmentId: string;
@@ -5320,6 +5460,8 @@ export interface operations {
         expectedVersion: number;
       };
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -5361,6 +5503,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -5412,6 +5556,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -5467,7 +5613,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The attachment's ID */
         attachmentId: string;
@@ -5506,7 +5655,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same filters */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -5540,7 +5692,10 @@ export interface operations {
         /** @description The project whose shared skill this is */
         projectId?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The skill's ID */
         skillId: string;
@@ -5574,7 +5729,10 @@ export interface operations {
   listBucketConnections: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -5609,7 +5767,10 @@ export interface operations {
         /** @description nextCursor from the previous page, with the same path */
         cursor?: string;
       };
-      header?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
       path: {
         /** @description The bucket connection's ID, from List bucket connections */
         connectionId: string;
@@ -5645,6 +5806,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
@@ -5698,6 +5861,8 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };

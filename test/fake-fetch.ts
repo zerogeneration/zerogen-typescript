@@ -3,9 +3,10 @@ export interface Call {
   method: string;
   headers: Record<string, string>;
   body: RequestInit["body"];
+  init: RequestInit;
 }
 
-type Reply = Response | Error | ((call: Call) => Response);
+type Reply = Response | Error | ((call: Call) => Response | Promise<Response>);
 
 /** A fetch that answers from a script of replies and records each call. */
 export function fakeFetch(...replies: Reply[]) {
@@ -16,6 +17,7 @@ export function fakeFetch(...replies: Reply[]) {
       method: init.method ?? "GET",
       headers: Object.fromEntries(new Headers(init.headers).entries()),
       body: init.body,
+      init,
     };
     calls.push(call);
     const reply = replies.shift();
