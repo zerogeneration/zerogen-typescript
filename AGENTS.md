@@ -15,7 +15,8 @@ of the types generated from it.
   `openapi.json` and run `npm run generate`.
 - The library has no runtime dependencies and runs on any runtime with
   `fetch`, Web Crypto and `AbortSignal.any`. Don't import `node:` modules in
-  `src`; `tsconfig.json` leaves out Node's types to keep it that way.
+  `src`, except in `src/node.ts`, the `@zerogen/sdk/node` entry;
+  `tsconfig.json` leaves it and Node's types out to keep the rest that way.
 - Every `POST`, `PATCH` and `DELETE` sends an `Idempotency-Key` that the call's
   retries reuse. Retries follow the error's `retryable` and `Retry-After`; keep it that
   way.

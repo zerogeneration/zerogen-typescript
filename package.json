@@ -32,6 +32,16 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./node": {
+      "import": {
+        "types": "./dist/node.d.ts",
+        "default": "./dist/node.js"
+      },
+      "require": {
+        "types": "./dist/node.d.cts",
+        "default": "./dist/node.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -48,7 +58,7 @@
     "lint": "biome check .",
     "spec": "node scripts/fetch-spec.mjs && npm run generate",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p test"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p test"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.3",

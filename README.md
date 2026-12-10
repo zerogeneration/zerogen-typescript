@@ -501,7 +501,63 @@ const zerogen = new ZeroGen({
 
 Each method also takes request options: `signal`, `timeout`, `maxRetries`,
 `idempotencyKey`, and `headers`. Abort a `createAndWait`, `transformAndWait` or
-`waitFor` with `signal` to stop waiting; the run keeps running.
+`waitFor` with `signal` to stop waiting; the run keeps running. A client takes
+`tokenStore` in place of `apiKey` to send a person's sign-in, and
+`organization` to act in another organization they selected; see
+[Sign in with ZeroGen](#sign-in-with-zerogen).
+
+## Sign in with ZeroGen
+
+A person can sign in through a browser instead of creating an API key. In
+Node.js, `login` prints a code and a link, opens the link when this machine
+can show a browser, and keeps the sign-in in a file that only you can read:
+
+```ts
+import ZeroGen, { defaultTokenStore, login } from "@zerogen/sdk/node";
+
+await login(); // { test: true } signs in to test mode.
+const zerogen = new ZeroGen({ tokenStore: defaultTokenStore() });
+const { organization, organizations } = await zerogen.me();
+console.log(
+  organization.name,
+  organizations.map((org) => org.name),
+);
+```
+
+Confirm the code in any browser, on any machine. `@zerogen/sdk/node` exports
+everything `@zerogen/sdk` does, so in Node.js import from it alone. `logout()`
+signs out on this machine. The Python SDK keeps its own sign-in.
+
+The sign-in acts as its person, with what they agreed to when signing in, in
+the organization they picked then. To act in another organization the person
+selected, pass `organization`, an ID from `me().organizations`. Generation is
+charged as it is for an API key.
+
+An app that shows the code itself, such as a desktop plugin, passes
+`startLogin` its client ID and a `TokenStore` that keeps the sign-in where
+only its person can read it, shows `userCode` and `verificationURI`, or opens
+`verificationURIComplete`, and calls `wait`:
+
+```ts
+import ZeroGen, { startLogin, type TokenStore } from "@zerogen/sdk";
+
+const tokenStore: TokenStore = {
+  load: () => secrets.get("zerogen"),
+  save: (value) => secrets.set("zerogen", value),
+  delete: () => secrets.delete("zerogen"),
+};
+const device = await startLogin({ clientId: "client_...", tokenStore });
+show(device.verificationURIComplete, device.userCode);
+await device.wait();
+const zerogen = new ZeroGen({ tokenStore });
+```
+
+Never keep the sign-in in a project file, a log or anything you share. A
+client refreshes the access token before it expires. A store that several
+processes share also implements `lock`, so that one refreshes at a time, as
+`FileTokenStore` does. When the sign-in ends, a request rejects with a
+`LoginError` whose `code` is `login_ended`: sign in again. Signing out in
+ZeroGen's Settings ends it everywhere.
 
 ## Test keys
 

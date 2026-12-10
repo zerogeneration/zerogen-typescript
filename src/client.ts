@@ -1,4 +1,5 @@
 import { storageError, ZeroGenConnectionError, ZeroGenError } from "./errors.js";
+import { Login, type TokenStore } from "./login.js";
 import { Page, type PageBody, PagePromise } from "./pagination.js";
 import { Assets } from "./resources/assets.js";
 import { Attachments } from "./resources/attachments.js";
@@ -12,12 +13,24 @@ import { Projects } from "./resources/projects.js";
 import { Runs } from "./resources/runs.js";
 import { Skills } from "./resources/skills.js";
 import { Uploads } from "./resources/uploads.js";
+import { env, resolveBaseURL, sleep } from "./runtime.js";
 import type { Balance, BalanceQuery, Me } from "./types.js";
 import { VERSION } from "./version.js";
 
 export interface ClientOptions {
-  /** Defaults to the `ZEROGEN_API_KEY` environment variable. */
+  /** Defaults to the `ZEROGEN_API_KEY` environment variable, unless you pass `tokenStore`. */
   apiKey?: string;
+  /**
+   * A person's sign-in, which `startLogin` stored, to send in place of an API
+   * key. The client refreshes its access token as needed.
+   */
+  tokenStore?: TokenStore;
+  /**
+   * The organization to act in, one of `me().organizations`, sent as
+   * `ZeroGen-Organization`. Without it, a sign-in acts in the organization
+   * picked when signing in, and an API key in its own.
+   */
+  organization?: string;
   /** Defaults to the `ZEROGEN_BASE_URL` environment variable, then `https://api.zerogen.com/v1`. */
   baseURL?: string;
   /**
@@ -61,7 +74,6 @@ export interface ApiCall {
   wait?: number;
 }
 
-const DEFAULT_BASE_URL = "https://api.zerogen.com/v1";
 const RETRY_AFTER_MAX_MS = 60_000;
 
 /** A client for the ZeroGen API. */
@@ -81,22 +93,30 @@ export class ZeroGen {
   readonly skills: Skills;
   readonly attachments: Attachments;
   readonly bucketConnections: BucketConnections;
-  readonly #apiKey: string;
+  readonly #credential: string | Login;
   readonly #fetch: (input: string, init: RequestInit) => Promise<Response>;
   readonly #headers: Record<string, string>;
 
   constructor(options: ClientOptions = {}) {
-    const apiKey = options.apiKey ?? env("ZEROGEN_API_KEY");
-    if (!apiKey) throw new Error("Pass apiKey or set the ZEROGEN_API_KEY environment variable.");
-    this.#apiKey = apiKey;
-    this.baseURL = (options.baseURL ?? env("ZEROGEN_BASE_URL") ?? DEFAULT_BASE_URL).replace(
-      /\/+$/u,
-      "",
-    );
+    this.#fetch = (input, init) => (options.fetch ?? globalThis.fetch)(input, init);
+    if (options.tokenStore !== undefined) {
+      if (options.apiKey !== undefined) throw new Error("Pass apiKey or tokenStore, not both.");
+      this.#credential = new Login(options.tokenStore, this.#fetch);
+    } else {
+      const apiKey = options.apiKey ?? env("ZEROGEN_API_KEY");
+      if (!apiKey)
+        throw new Error(
+          "Pass apiKey or tokenStore, or set the ZEROGEN_API_KEY environment variable.",
+        );
+      this.#credential = apiKey;
+    }
+    this.baseURL = resolveBaseURL(options.baseURL);
     this.timeout = options.timeout ?? 120_000;
     this.maxRetries = options.maxRetries ?? 2;
-    this.#fetch = (input, init) => (options.fetch ?? globalThis.fetch)(input, init);
-    this.#headers = options.defaultHeaders ?? {};
+    this.#headers = {
+      ...(options.organization ? { "ZeroGen-Organization": options.organization } : {}),
+      ...options.defaultHeaders,
+    };
     this.runs = new Runs(this);
     this.models = new Models(this);
     this.uploads = new Uploads(this);
@@ -111,7 +131,10 @@ export class ZeroGen {
     this.bucketConnections = new BucketConnections(this);
   }
 
-  /** The API key, the organization it belongs to, and what it can do. */
+  /**
+   * The API key or signed-in app, the organization the request acts in, every
+   * organization it can act in, and what it can do.
+   */
   me(options?: RequestOptions): Promise<Me> {
     return this.request({ method: "GET", path: "/me" }, options);
   }
@@ -132,22 +155,41 @@ export class ZeroGen {
       "User-Agent": `zerogen-typescript/${VERSION}`,
       ...this.#headers,
       ...options.headers,
-      Authorization: `Bearer ${this.#apiKey}`,
     };
     if (call.body !== undefined) headers["Content-Type"] = "application/json";
     if (call.method !== "GET")
       headers["Idempotency-Key"] = options.idempotencyKey ?? crypto.randomUUID();
     if (call.wait !== undefined) headers.Prefer = `wait=${call.wait}`;
-    const response = await this.send(
-      url.toString(),
-      {
-        method: call.method,
-        headers,
-        body: call.body === undefined ? undefined : JSON.stringify(call.body),
-      },
-      { ...options, timeout: (options.timeout ?? this.timeout) + (call.wait ?? 0) * 1000 },
-    );
-    return (await response.json()) as Result;
+    const body = call.body === undefined ? undefined : JSON.stringify(call.body);
+    const timeout = (options.timeout ?? this.timeout) + (call.wait ?? 0) * 1000;
+    let stale: string | undefined;
+    for (;;) {
+      const token = await this.#token(stale, options.signal);
+      try {
+        const response = await this.send(
+          url.toString(),
+          { method: call.method, headers: { ...headers, Authorization: `Bearer ${token}` }, body },
+          { ...options, timeout },
+        );
+        return (await response.json()) as Result;
+      } catch (error) {
+        // An access token that expired early or was revoked can be replaced by
+        // a refresh, once; the retry keeps the Idempotency-Key.
+        const refreshes =
+          this.#credential instanceof Login &&
+          stale === undefined &&
+          error instanceof ZeroGenError &&
+          error.code === "invalid_token";
+        if (!refreshes) throw error;
+        stale = token;
+      }
+    }
+  }
+
+  #token(stale: string | undefined, signal: AbortSignal | undefined): Promise<string> | string {
+    return this.#credential instanceof Login
+      ? this.#credential.token(stale, signal)
+      : this.#credential;
   }
 
   /** @internal */
@@ -204,16 +246,6 @@ export class ZeroGen {
   }
 }
 
-function env(name: string): string | undefined {
-  try {
-    const value = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
-      ?.env?.[name];
-    return value || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 function backoff(attempt: number): number {
   return Math.min(8_000, 500 * 2 ** attempt) * (0.75 + Math.random() * 0.5);
 }
@@ -223,19 +255,4 @@ function retryDelay(headers: Headers, attempt: number): number | undefined {
   const seconds = Number(headers.get("retry-after") ?? Number.NaN);
   if (!Number.isFinite(seconds) || seconds < 0) return backoff(attempt);
   return seconds * 1000 <= RETRY_AFTER_MAX_MS ? seconds * 1000 : undefined;
-}
-
-function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(signal.reason);
-    const abort = () => {
-      clearTimeout(timer);
-      reject(signal?.reason);
-    };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", abort);
-      resolve();
-    }, ms);
-    signal?.addEventListener("abort", abort, { once: true });
-  });
 }

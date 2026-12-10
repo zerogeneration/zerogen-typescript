@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+This release needs the API's Sign in with ZeroGen contract: it reads the new
+`app` and `organizations` fields of `me()`, which an older deployment of the
+API doesn't return.
+
+- Sign in with ZeroGen: `startLogin` signs a person in through a browser with
+  a device code, keeping the sign-in in a `TokenStore` you provide, and a
+  client given `tokenStore` sends it in place of an API key. `logout` signs
+  out. `LoginError` reports a refused, expired or ended sign-in.
+- `@zerogen/sdk/node`, for Node.js: `login` signs in from a terminal, and
+  `FileTokenStore` and `defaultTokenStore` keep the sign-in in a file that
+  only its user can read.
+- The `organization` option sends `ZeroGen-Organization`, to act in another
+  organization a sign-in reaches.
+- `me()` returns `app` for a signed-in app, with `apiKey` then null, and
+  `organizations`, every organization the credential can act in. Code that
+  reads `me().apiKey` now checks it for null.
+
 ## 0.5.0
 
 This release follows the API's new attachment contract, and breaks attachment
