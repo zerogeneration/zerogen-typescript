@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.6.0-rc.1
+
+A pre-release, for building against ZeroGen's staging API before Sign in with
+ZeroGen reaches production. Install it with `npm install @zerogen/sdk@next`.
+It doesn't yet know ZeroGen's own apps, so signing in takes the client ID
+ZeroGen gives you as `clientId`, and the staging API's address as `baseURL`
+or `ZEROGEN_BASE_URL`.
 
 This release needs the API's Sign in with ZeroGen contract: it reads the new
 `app` and `organizations` fields of `me()`, which an older deployment of the

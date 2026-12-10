@@ -32,4 +32,6 @@ Maintainers publish releases:
    a `CHANGELOG.md` entry. Merge the change.
 2. Publish a GitHub release whose tag is `v` plus the version, such as
    `v0.2.0`. The `Release` workflow checks the tag, runs `npm run check`, and
-   publishes to npm through trusted publishing, with provenance.
+   publishes to npm through trusted publishing, with provenance. A version
+   with a pre-release part, such as `0.6.0-rc.1`, publishes under the `next`
+   tag; mark its GitHub release as a pre-release.
