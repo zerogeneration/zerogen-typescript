@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -60,6 +60,30 @@ describe("FileTokenStore", () => {
     await expect(Promise.all([first, second])).resolves.toEqual(["first", "second"]);
     expect(events).toEqual(["first start", "first end", "second start", "second end"]);
     expect(await readdir(dir)).toEqual([]);
+  });
+
+  it("lets one holder at a time take over an abandoned lock", async () => {
+    const path = join(dir, "api.json");
+    await writeFile(`${path}.lock`, "999999999 gone");
+    let holding = 0;
+    let most = 0;
+    const hold = () => async () => {
+      most = Math.max(most, ++holding);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      holding--;
+    };
+    await Promise.all(Array.from({ length: 5 }, () => new FileTokenStore(path).lock(hold())));
+    expect(most).toBe(1);
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it("leaves a lock that another holder made while it held its own", async () => {
+    const store = new FileTokenStore(join(dir, "api.json"));
+    await store.lock(async () => {
+      // Another process took the lock over as abandoned and holds it now.
+      await writeFile(`${store.path}.lock`, `${process.pid} theirs`);
+    });
+    expect(await readFile(`${store.path}.lock`, "utf8")).toBe(`${process.pid} theirs`);
   });
 
   it("takes over a lock whose process has ended", async () => {

@@ -1,5 +1,5 @@
 import { ZeroGenConnectionError } from "./errors.js";
-import { clock, resolveBaseURL } from "./runtime.js";
+import { clock, RETRY_AFTER_MAX_MS, resolveBaseURL, retryAfter } from "./runtime.js";
 
 /** @internal */
 export type Fetch = (input: string, init: RequestInit) => Promise<Response>;
@@ -45,8 +45,8 @@ export type LoginErrorCode =
  * stable: `login_unavailable` (the API address offers no sign-in for this
  * app), `access_denied`, `expired_token` (the code expired before anyone
  * confirmed it), `login_failed` (the sign-in server refused for another
- * reason), `login_ended` (the stored sign-in was signed out or can't be read;
- * sign in again) and `logout_incomplete`.
+ * reason), `login_ended` (the stored sign-in was signed out, can't be read, or
+ * is for another API address; sign in again) and `logout_incomplete`.
  */
 export class LoginError extends Error {
   override readonly name = "LoginError";
@@ -265,11 +265,14 @@ export async function logout(options: LogoutOptions): Promise<boolean> {
 export class Login {
   readonly #store: TokenStore;
   readonly #fetch: Fetch;
+  readonly #resource: string;
   #tokens: Tokens | undefined;
 
-  constructor(store: TokenStore, fetch: Fetch) {
+  /** `resource` is the client's API address, the only one its sign-in may be for. */
+  constructor(store: TokenStore, fetch: Fetch, resource: string) {
     this.#store = store;
     this.#fetch = fetch;
+    this.#resource = resource;
   }
 
   /** A current access token other than `stale`, refreshing it when needed. */
@@ -299,8 +302,17 @@ export class Login {
       this.#tokens = undefined;
       throw ended();
     }
-    this.#tokens = parse(stored);
-    return this.#tokens;
+    const tokens = parse(stored);
+    // A sign-in names the address it was made for, and its tokens go only there.
+    if (tokens.resource !== this.#resource) {
+      this.#tokens = undefined;
+      throw new LoginError(
+        `The stored sign-in is for ${tokens.resource}, not ${this.#resource}. Sign in to ${this.#resource}.`,
+        "login_ended",
+      );
+    }
+    this.#tokens = tokens;
+    return tokens;
   }
 
   async #save(tokens: Tokens, answer: Answer): Promise<string> {
@@ -472,7 +484,8 @@ function post(
 /**
  * Sends a sign-in request with none of a client's own headers, which belong to
  * the API and not to the sign-in server, retrying connection errors, 429 and
- * 5xx.
+ * 5xx. A retry waits as long as `Retry-After` asks, and none follows a longer
+ * wait than a minute.
  */
 async function send(
   fetch: Fetch,
@@ -481,6 +494,7 @@ async function send(
   signal: AbortSignal | undefined,
 ): Promise<Answer> {
   for (let attempt = 0; ; attempt++) {
+    let delay = Math.min(8000, 500 * 2 ** attempt);
     const timeout = AbortSignal.timeout(TIMEOUT_MS);
     try {
       const response = await fetch(url, {
@@ -496,6 +510,11 @@ async function send(
       };
       if (!(answer.status === 429 || answer.status >= 500) || attempt === ATTEMPTS - 1)
         return answer;
+      const after = retryAfter(response.headers);
+      if (after !== undefined) {
+        if (after > RETRY_AFTER_MAX_MS) return answer;
+        delay = after;
+      }
     } catch (error) {
       if (signal?.aborted) throw signal.reason;
       if (attempt === ATTEMPTS - 1)
@@ -503,7 +522,7 @@ async function send(
           cause: error,
         });
     }
-    await clock.sleep(Math.min(8000, 500 * 2 ** attempt), signal);
+    await clock.sleep(delay, signal);
   }
 }
 

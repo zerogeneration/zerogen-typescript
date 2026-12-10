@@ -4,6 +4,7 @@
  * terminal.
  */
 import { spawn } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -22,8 +23,15 @@ import type { Me } from "./types.js";
 export * from "./index.js";
 export { default } from "./index.js";
 
-/** A lock older than this was left by a process that ended without releasing it. */
-const LOCK_ABANDONED_MS = 120_000;
+/**
+ * A lock older than this was left by a process that ended without releasing
+ * it, even if a new process has its ID. It outlasts the longest refresh: three
+ * attempts of 30 seconds, with waits of up to a minute between them.
+ */
+const LOCK_ABANDONED_MS = 600_000;
+
+/** A claim to take over a lock, older than this, was left by a process that ended. */
+const CLAIM_ABANDONED_MS = 60_000;
 
 /**
  * Keeps a sign-in in a file that only its user can read, and locks it with a
@@ -65,25 +73,16 @@ export class FileTokenStore implements TokenStore {
   async lock<T>(refresh: () => Promise<T>): Promise<T> {
     const path = `${this.path}.lock`;
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-    for (;;) {
-      try {
-        const file = await open(path, "wx", 0o600);
-        try {
-          await file.writeFile(String(process.pid), "utf8");
-        } finally {
-          await file.close();
-        }
-        break;
-      } catch (error) {
-        if (errorCode(error) !== "EEXIST") throw error;
-      }
-      if (await abandoned(path)) await rm(path, { force: true });
-      else await sleep(100, undefined);
+    // The holder's process ID, and a value no other holder has.
+    const mine = `${process.pid} ${randomUUID()}`;
+    while (!(await create(path, mine))) {
+      const stale = await abandoned(path);
+      if (stale === undefined || !(await takeOver(path, stale))) await sleep(100, undefined);
     }
     try {
       return await refresh();
     } finally {
-      await rm(path, { force: true });
+      await removeIf(path, mine);
     }
   }
 }
@@ -153,18 +152,94 @@ export function logout(options: LogoutOptions = {}): Promise<boolean> {
   return logoutFrom({ ...rest, tokenStore: tokenStore ?? defaultTokenStore(baseURL) });
 }
 
-/** Whether the process that wrote a lock has ended, or the lock is too old to be held. */
-async function abandoned(path: string): Promise<boolean> {
+/** Makes the lock, holding `content`, or answers false when another process holds it. */
+async function create(path: string, content: string): Promise<boolean> {
+  let file: Awaited<ReturnType<typeof open>>;
   try {
-    const [pid, info] = await Promise.all([readFile(path, "utf8"), stat(path)]);
-    if (Date.now() - info.mtimeMs > LOCK_ABANDONED_MS) return true;
-    // An empty lock is one its process is still writing.
-    const holder = Number(pid);
-    return Number.isInteger(holder) && holder > 0 && !running(holder);
+    file = await open(path, "wx", 0o600);
   } catch (error) {
-    if (errorCode(error) === "ENOENT") return false;
+    if (busy(error)) return false;
     throw error;
   }
+  try {
+    await file.writeFile(content, "utf8");
+  } finally {
+    await file.close();
+  }
+  return true;
+}
+
+/**
+ * The lock's content when the process that made it has ended or the lock is too
+ * old to be held, and otherwise undefined.
+ */
+async function abandoned(path: string): Promise<string | undefined> {
+  let content: string;
+  let modified: number;
+  try {
+    const [text, info] = await Promise.all([readFile(path, "utf8"), stat(path)]);
+    content = text;
+    modified = info.mtimeMs;
+  } catch (error) {
+    if (errorCode(error) === "ENOENT" || busy(error)) return undefined;
+    throw error;
+  }
+  if (Date.now() - modified > LOCK_ABANDONED_MS) return content;
+  // An empty lock is one its process is still writing.
+  const holder = Number(content.split(" ")[0]);
+  return content && Number.isInteger(holder) && holder > 0 && !running(holder)
+    ? content
+    : undefined;
+}
+
+/**
+ * Removes an abandoned lock, holding `stale`, and answers whether it did. A
+ * claim named for `stale` lets one process at a time remove it, so a process
+ * that saw it before another replaced it can't remove the replacement.
+ */
+async function takeOver(path: string, stale: string): Promise<boolean> {
+  const claim = `${path}.${createHash("sha256").update(stale).digest("hex").slice(0, 16)}`;
+  if (!(await create(claim, ""))) {
+    // A claim left by a process that ended while it was taking over.
+    if (await olderThan(claim, CLAIM_ABANDONED_MS)) await rm(claim, { force: true });
+    return false;
+  }
+  try {
+    return await removeIf(path, stale);
+  } finally {
+    await rm(claim, { force: true, maxRetries: 3 });
+  }
+}
+
+/** Removes the lock while it holds `content`, and answers whether it did. */
+async function removeIf(path: string, content: string): Promise<boolean> {
+  try {
+    if ((await readFile(path, "utf8")) !== content) return false;
+  } catch (error) {
+    if (errorCode(error) === "ENOENT" || busy(error)) return false;
+    throw error;
+  }
+  await rm(path, { force: true, maxRetries: 3 });
+  return true;
+}
+
+async function olderThan(path: string, ms: number): Promise<boolean> {
+  try {
+    return Date.now() - (await stat(path)).mtimeMs > ms;
+  } catch (error) {
+    if (errorCode(error) === "ENOENT" || busy(error)) return false;
+    throw error;
+  }
+}
+
+/** Whether a file operation failed because another process has the file. */
+function busy(error: unknown): boolean {
+  const code = errorCode(error);
+  if (code === "EEXIST") return true;
+  // Windows refuses a file that another process has open or is removing.
+  return (
+    process.platform === "win32" && (code === "EPERM" || code === "EACCES" || code === "EBUSY")
+  );
 }
 
 function running(pid: number): boolean {
