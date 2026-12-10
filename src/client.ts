@@ -13,7 +13,7 @@ import { Projects } from "./resources/projects.js";
 import { Runs } from "./resources/runs.js";
 import { Skills } from "./resources/skills.js";
 import { Uploads } from "./resources/uploads.js";
-import { env, resolveBaseURL, sleep } from "./runtime.js";
+import { env, RETRY_AFTER_MAX_MS, resolveBaseURL, retryAfter, sleep } from "./runtime.js";
 import type { Balance, BalanceQuery, Me } from "./types.js";
 import { VERSION } from "./version.js";
 
@@ -74,8 +74,6 @@ export interface ApiCall {
   wait?: number;
 }
 
-const RETRY_AFTER_MAX_MS = 60_000;
-
 /** A client for the ZeroGen API. */
 export class ZeroGen {
   readonly baseURL: string;
@@ -99,9 +97,10 @@ export class ZeroGen {
 
   constructor(options: ClientOptions = {}) {
     this.#fetch = (input, init) => (options.fetch ?? globalThis.fetch)(input, init);
+    this.baseURL = resolveBaseURL(options.baseURL);
     if (options.tokenStore !== undefined) {
       if (options.apiKey !== undefined) throw new Error("Pass apiKey or tokenStore, not both.");
-      this.#credential = new Login(options.tokenStore, this.#fetch);
+      this.#credential = new Login(options.tokenStore, this.#fetch, this.baseURL);
     } else {
       const apiKey = options.apiKey ?? env("ZEROGEN_API_KEY");
       if (!apiKey)
@@ -110,7 +109,6 @@ export class ZeroGen {
         );
       this.#credential = apiKey;
     }
-    this.baseURL = resolveBaseURL(options.baseURL);
     this.timeout = options.timeout ?? 120_000;
     this.maxRetries = options.maxRetries ?? 2;
     this.#headers = {
@@ -252,7 +250,7 @@ function backoff(attempt: number): number {
 
 /** How long to wait before retrying: `Retry-After` when the response sets it, or none past a minute. */
 function retryDelay(headers: Headers, attempt: number): number | undefined {
-  const seconds = Number(headers.get("retry-after") ?? Number.NaN);
-  if (!Number.isFinite(seconds) || seconds < 0) return backoff(attempt);
-  return seconds * 1000 <= RETRY_AFTER_MAX_MS ? seconds * 1000 : undefined;
+  const after = retryAfter(headers);
+  if (after === undefined) return backoff(attempt);
+  return after <= RETRY_AFTER_MAX_MS ? after : undefined;
 }

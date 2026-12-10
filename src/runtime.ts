@@ -36,5 +36,14 @@ export function sleep(ms: number, signal: AbortSignal | undefined): Promise<void
   });
 }
 
+/** @internal The longest `Retry-After` worth waiting for; a longer one ends the retries. */
+export const RETRY_AFTER_MAX_MS = 60_000;
+
+/** @internal A response's `Retry-After` in milliseconds, when it gives one in seconds. */
+export function retryAfter(headers: Headers): number | undefined {
+  const seconds = Number(headers.get("retry-after") ?? Number.NaN);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
+}
+
 /** @internal The time and waiting that signing in uses, which tests replace. */
 export const clock = { now: () => Date.now(), sleep };

@@ -224,6 +224,32 @@ describe("startLogin", () => {
     });
     expect(slept).toEqual([500]);
   });
+
+  it("waits as long as the sign-in server's Retry-After, and no retry follows a longer one", async () => {
+    const limited = (seconds: number) =>
+      json({ error: "rate_limited" }, 429, { "Retry-After": String(seconds) });
+    const { fetch } = fakeFetch(limited(10), ...discovery(), device());
+    await startLogin({
+      baseURL: RESOURCE,
+      clientId: "client_app",
+      tokenStore: new MemoryStore(),
+      fetch,
+    });
+    expect(slept).toEqual([10_000]);
+
+    slept = [];
+    const refused = fakeFetch(...discovery(), limited(61));
+    await expect(
+      startLogin({
+        baseURL: RESOURCE,
+        clientId: "client_app",
+        tokenStore: new MemoryStore(),
+        fetch: refused.fetch,
+      }),
+    ).rejects.toMatchObject({ code: "login_failed" });
+    expect(slept).toEqual([]);
+    expect(refused.calls).toHaveLength(3);
+  });
 });
 
 describe("a client with a sign-in", () => {
@@ -397,6 +423,19 @@ describe("a client with a sign-in", () => {
     expect(error).toMatchObject({ code: "login_ended" });
     expect(String((error as Error).message)).toContain(message);
     expect(calls).toHaveLength(0);
+  });
+
+  it("sends a sign-in only to the API address it was made for", async () => {
+    const store = new MemoryStore(signedIn({ expiresAt: NOW / 1000 }));
+    const { fetch, calls } = fakeFetch();
+    const other = new ZeroGen({ baseURL: "https://other.example/v1", tokenStore: store, fetch });
+    await expect(other.me()).rejects.toMatchObject({
+      code: "login_ended",
+      message: `The stored sign-in is for ${RESOURCE}, not https://other.example/v1. Sign in to https://other.example/v1.`,
+    });
+    // Nothing went out, not even a refresh, and the sign-in stays for its own address.
+    expect(calls).toHaveLength(0);
+    expect(store.value).toBe(signedIn({ expiresAt: NOW / 1000 }));
   });
 });
 
