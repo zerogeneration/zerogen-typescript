@@ -52,6 +52,8 @@ Story clips.
   their versions, and `clips.attachVersion` adds a ready Library image or
   video as a clip's newest version, with the `story:read` and `story:edit`
   scopes.
+- `models.list` takes `audio: false` for video models that can't generate
+  audio.
 - `assets.search` takes `deleted: true` for assets in Recently deleted, and
   each asset has `deletedAt`.
 - `me().user` has the person's `name`.
