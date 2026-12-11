@@ -347,11 +347,81 @@ describe("uploads.upload", () => {
     const { fetch } = router((call) => {
       if (call.url === `${BASE}/uploads`) return json(upload({ upload: single() }), 201);
       if (isStorage(call)) return new Response(null);
-      return json(upload({ status: "quarantined" }));
+      return json(upload({ status: "quarantined" }), 200, { "Request-Id": "req_last" });
     });
-    await expect(client(fetch).uploads.upload(FILE, { filename: "shot.png" })).rejects.toThrow(
-      /quarantined/u,
-    );
+    const error = await client(fetch)
+      .uploads.upload(FILE, { filename: "shot.png" })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ZeroGenError);
+    expect(error).toMatchObject({
+      message: "Upload u1 stopped at status quarantined, which isn't ready.",
+      status: 200,
+      code: "unexpected_response",
+      retryable: false,
+      requestId: "req_last",
+    });
+  });
+
+  it("says targets kept expiring after 3 new targets in a row store no part, none refused", async () => {
+    // Five 2-byte parts, each target about to expire; each new target lists one part fewer.
+    const soon = () => new Date(Date.now() + 10_000).toISOString();
+    const fifths = (from: number): UploadPartsTarget => ({
+      method: "PUT",
+      partSizeBytes: 2,
+      partCount: 5,
+      parts: [1, 2, 3, 4, 5]
+        .filter((partNumber) => partNumber >= from)
+        .map((partNumber) => ({
+          partNumber,
+          offsetBytes: (partNumber - 1) * 2,
+          sizeBytes: 2,
+          url: `${STORAGE}/u1/${partNumber}`,
+        })),
+      headers: {},
+      expiresAt: soon(),
+    });
+    let reissues = 0;
+    const { fetch, routes } = router((call) => {
+      if (call.url === `${BASE}/uploads`) return json(upload({ upload: fifths(1) }), 201);
+      reissues++;
+      return json(upload({ upload: fifths(reissues + 1) }), 200, {
+        "Request-Id": `req_${reissues}`,
+      });
+    });
+    const error = await client(fetch)
+      .uploads.upload(FILE, { filename: "shot.png", partConcurrency: 1 })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ZeroGenError);
+    expect(error).toMatchObject({
+      message:
+        "Upload u1's targets kept expiring before its parts could start. Check the system clock.",
+      status: 200,
+      code: "unexpected_response",
+      retryable: false,
+      requestId: "req_3",
+    });
+    expect(routes()).toEqual(["POST /uploads", ...Array(3).fill("POST /uploads/u1/target")]);
+  });
+
+  it("stops when a new target isn't the kind the upload started with", async () => {
+    const { fetch, routes } = router((call) => {
+      if (call.url === `${BASE}/uploads`) return json(upload({ upload: single() }), 201);
+      if (call.url.endsWith("/target"))
+        return json(upload({ upload: parts() }), 200, { "Request-Id": "req_last" });
+      return storageRefusal();
+    });
+    const error = await client(fetch)
+      .uploads.upload(FILE, { filename: "shot.png" })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ZeroGenError);
+    expect(error).toMatchObject({
+      message: "Upload u1's new target doesn't match its first one.",
+      status: 200,
+      code: "unexpected_response",
+      retryable: false,
+      requestId: "req_last",
+    });
+    expect(routes()).toEqual(["POST /uploads", `PUT ${STORAGE}/u1`, "POST /uploads/u1/target"]);
   });
 
   it("ends after one 404 from /target when production's API refuses the PUT", async () => {

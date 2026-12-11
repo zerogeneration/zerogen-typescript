@@ -17,6 +17,13 @@ export interface TransferOptions {
   partConcurrency: number;
 }
 
+/** @internal An API answer about an upload: its body, HTTP status and headers. */
+export interface Answer {
+  body: Upload;
+  status: number;
+  headers: Headers;
+}
+
 interface Piece {
   offsetBytes: number;
   sizeBytes: number;
@@ -26,8 +33,8 @@ interface Piece {
 }
 
 /**
- * @internal Sends a file's bytes to an upload's target: one PUT, or its parts
- * with `partConcurrency` in flight. A part that storage refuses with 403, or
+ * @internal Sends a file's bytes to the target in `answer`: one PUT, or its
+ * parts with `partConcurrency` in flight. A part that storage refuses with 403, or
  * that would start within 30 seconds of `expiresAt`, gets a new target from
  * `reissue`, which lists only the parts not yet stored. It gives up after 3
  * reissues in a row that store no part. Storage requests carry no API key and
@@ -35,12 +42,16 @@ interface Piece {
  */
 export async function sendBytes(
   client: ZeroGen,
-  uploadId: string,
+  answer: Answer,
   blob: Blob,
-  target: UploadTarget,
-  reissue: () => Promise<Upload>,
+  reissue: () => Promise<Answer>,
   options: TransferOptions,
 ): Promise<void> {
+  const target = answer.body.upload;
+  if (!target) return;
+  const uploadId = answer.body.id;
+  /** The API's last answer, whose status and headers an unexpected one's error carries. */
+  let last = answer;
   const pieces = new Map<number, Piece>();
   const done = new Set<number>();
   const inFlight = new Set<number>();
@@ -50,7 +61,7 @@ export async function sendBytes(
   const single = "url" in target;
   const take = (next: UploadTarget) => {
     if ("url" in next !== single)
-      throw new Error(`Upload ${uploadId}'s new target doesn't match its first one.`);
+      throw unexpectedAnswer(`Upload ${uploadId}'s new target doesn't match its first one.`, last);
     method = next.method;
     headers = next.headers;
     expiresAt = Date.parse(next.expiresAt);
@@ -91,11 +102,17 @@ export async function sendBytes(
 
   const renew = () =>
     (reissuing ??= (async () => {
-      if (idleReissues >= MAX_IDLE_REISSUES) throw refusal ?? expired(uploadId);
+      if (idleReissues >= MAX_IDLE_REISSUES)
+        throw (
+          refusal ??
+          unexpectedAnswer(
+            `Upload ${uploadId}'s targets kept expiring before its parts could start. Check the system clock.`,
+            last,
+          )
+        );
       idleReissues++;
-      let upload: Upload;
       try {
-        upload = await reissue();
+        last = await reissue();
       } catch (error) {
         if (error instanceof ZeroGenError && error.status === 404)
           throw cantSignTarget(
@@ -110,6 +127,7 @@ export async function sendBytes(
         }
         throw error;
       }
+      const upload = last.body;
       if (upload.status !== "upload_required" || !upload.upload) {
         for (const number of pieces.keys()) if (!inFlight.has(number)) done.add(number);
         return;
@@ -192,6 +210,17 @@ export function cantSignTarget(
   );
 }
 
-function expired(uploadId: string): Error {
-  return new Error(`Upload ${uploadId}'s target kept expiring before any part was stored.`);
+/**
+ * @internal The error for an upload the API left where the library can't take
+ * it further, with the status and headers of the API's last answer.
+ */
+export function unexpectedAnswer(
+  message: string,
+  answer: Pick<Answer, "status" | "headers">,
+): ZeroGenError {
+  return new ZeroGenError(
+    answer.status,
+    { code: "unexpected_response", message, param: null, retryable: false, details: null },
+    answer.headers,
+  );
 }

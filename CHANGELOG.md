@@ -48,6 +48,11 @@ Only types change, and what `uploads.complete` can resolve with.
 - Uploads work the same with an API key or a sign-in, and with the
   `organization` option. Requests to storage carry neither your credential
   nor `ZeroGen-Organization`.
+- When the API leaves an upload where `upload` can't take it further, at a
+  status other than ready or failed, with a new target of the other kind, or
+  with targets that keep expiring, it throws a `ZeroGenError` where 0.6.1
+  threw `Error`. Its code is `unexpected_response`, `retryable` is false, and
+  its status and headers are the API's last response's.
 - Types: `Upload["error"]`, `UploadTarget`, `UploadSingleTarget`,
   `UploadPartsTarget`, `UploadPart` and `UploadResumeOptions`.
 

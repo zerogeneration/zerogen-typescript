@@ -1,7 +1,7 @@
 import type { RequestOptions, ZeroGen } from "../client.js";
 import { UploadFailedError, ZeroGenError } from "../errors.js";
 import type { CreateUploadRequest, DeclareUploadRequest, Upload } from "../types.js";
-import { cantSignTarget, sendBytes } from "../upload-transfer.js";
+import { type Answer, cantSignTarget, sendBytes, unexpectedAnswer } from "../upload-transfer.js";
 import type { WaitOptions } from "./runs.js";
 
 type MimeType = CreateUploadRequest["mimeType"];
@@ -95,12 +95,6 @@ const COMPLETE_TIMEOUT_MS = 15 * 60_000;
 /** Completions, counting the first, before missing parts stop being resent. */
 const MAX_COMPLETES = 3;
 const DEFAULT_PART_CONCURRENCY = 4;
-
-interface Answer {
-  body: Upload;
-  status: number;
-  headers: Headers;
-}
 
 export class Uploads {
   readonly #client: ZeroGen;
@@ -259,21 +253,20 @@ export class Uploads {
     partConcurrency: number,
   ): Promise<Upload & { status: "ready"; inputAssetId: string }> {
     const uploadId = answer.body.id;
-    const reissue = () => this.reissueTarget(uploadId, request);
-    const transfer = async (upload: Upload) => {
-      if (upload.status !== "upload_required") return;
-      const target = upload.upload ?? (await reissue()).upload;
-      if (target)
-        await sendBytes(this.#client, uploadId, blob, target, reissue, {
-          signal: request.signal,
-          timeout: request.timeout,
-          maxRetries: request.maxRetries,
-          partConcurrency,
-        });
+    const reissue = () =>
+      this.#client.call<Upload>({ method: "POST", path: `${path(uploadId)}/target` }, request);
+    const transfer = async (from: Answer) => {
+      if (from.body.status !== "upload_required") return;
+      await sendBytes(this.#client, from.body.upload ? from : await reissue(), blob, reissue, {
+        signal: request.signal,
+        timeout: request.timeout,
+        maxRetries: request.maxRetries,
+        partConcurrency,
+      });
     };
     let current = answer;
     if (current.body.status === "upload_required") {
-      await transfer(current.body);
+      await transfer(current);
       for (let completes = 1; ; completes++) {
         try {
           current = await this.#client.call<Upload>(
@@ -297,7 +290,10 @@ export class Uploads {
     if (upload.status === "failed")
       throw new UploadFailedError(upload, current.status, current.headers);
     if (upload.status !== "ready" || !upload.inputAssetId)
-      throw new Error(`Upload ${uploadId} stopped at status ${upload.status}, which isn't ready.`);
+      throw unexpectedAnswer(
+        `Upload ${uploadId} stopped at status ${upload.status}, which isn't ready.`,
+        current,
+      );
     return { ...upload, status: "ready", inputAssetId: upload.inputAssetId };
   }
 }
