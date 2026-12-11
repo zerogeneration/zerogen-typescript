@@ -35,7 +35,9 @@ const CLAIM_ABANDONED_MS = 60_000;
 
 /**
  * Keeps a sign-in in a file that only its user can read, and locks it with a
- * file beside it, so that one process at a time refreshes it.
+ * file beside it, so that one process at a time refreshes it. On Windows the
+ * file takes its folder's permissions instead, so keep it in a folder that
+ * only its user can read, such as one in `%APPDATA%`.
  */
 export class FileTokenStore implements TokenStore {
   readonly path: string;
