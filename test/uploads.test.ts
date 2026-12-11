@@ -84,6 +84,11 @@ function parts(numbers = [1, 2, 3], version = "a", expiresAt = inMinutes(10)): U
 const ready = (fields: Partial<Upload> = {}) =>
   json(upload({ status: "ready", inputAssetId: "a1", ...fields }));
 const processing = () => json(upload({ status: "processing" }), 202);
+/** An upload as production's API answers before platform PR 1581: no `error`, and one PUT target. */
+function production(fields: Partial<Upload> = {}): Omit<Upload, "error"> {
+  const { error: _, ...older } = upload(fields);
+  return older;
+}
 const storageRefusal = () =>
   new Response(
     "<Error><Code>AccessDenied</Code><Message>Request has expired</Message>" +
@@ -93,14 +98,14 @@ const storageRefusal = () =>
 const isStorage = (call: Call) => call.url.startsWith(STORAGE);
 
 describe("uploads.upload", () => {
-  it("works with an API that completes at once and sends one PUT", async () => {
+  it("finishes at once when production's API completes with 200 ready", async () => {
     const { fetch, calls, routes } = router((call) => {
-      if (call.method === "POST" && call.url === `${BASE}/uploads`) {
-        const { error: _, ...older } = upload({ upload: single() });
-        return json(older, 201);
-      }
+      if (call.method === "POST" && call.url === `${BASE}/uploads`)
+        return json(production({ upload: single() }), 201);
       if (isStorage(call)) return new Response(null);
-      return ready();
+      if (call.url.endsWith("/complete"))
+        return json(production({ status: "ready", inputAssetId: "a1" }));
+      return apiError(404, "not_found");
     });
     const result = await client(fetch).uploads.upload(FILE, { filename: "shot.png" });
     expect(result).toMatchObject({
@@ -349,9 +354,9 @@ describe("uploads.upload", () => {
     );
   });
 
-  it("fails clearly when an older API can't sign a new target", async () => {
-    const { fetch } = router((call) => {
-      if (call.url === `${BASE}/uploads`) return json(upload({ upload: single() }), 201);
+  it("ends after one 404 from /target when production's API refuses the PUT", async () => {
+    const { fetch, routes } = router((call) => {
+      if (call.url === `${BASE}/uploads`) return json(production({ upload: single() }), 201);
       if (call.url.endsWith("/target")) return apiError(404, "not_found");
       return storageRefusal();
     });
@@ -362,6 +367,23 @@ describe("uploads.upload", () => {
       "Upload u1's target expired, and this API can't sign a new one. Upload the file again.",
     );
     expect((error as Error).cause).toMatchObject({ status: 403 });
+    expect(routes()).toEqual(["POST /uploads", `PUT ${STORAGE}/u1`, "POST /uploads/u1/target"]);
+  });
+
+  it("ends after one 404 from /target when production's target is about to expire", async () => {
+    const { fetch, routes } = router((call) => {
+      if (call.url === `${BASE}/uploads`)
+        return json(production({ upload: single(`${STORAGE}/u1`, inMinutes(0.25)) }), 201);
+      return apiError(404, "not_found");
+    });
+    const error = await client(fetch)
+      .uploads.upload(FILE, { filename: "shot.png" })
+      .catch((caught: unknown) => caught);
+    expect((error as Error).message).toBe(
+      "Upload u1's target expired, and this API can't sign a new one. Upload the file again.",
+    );
+    expect((error as Error).cause).toMatchObject({ status: 404, code: "not_found" });
+    expect(routes()).toEqual(["POST /uploads", "POST /uploads/u1/target"]);
   });
 
   it("stops every part when one fails for good", async () => {
@@ -502,11 +524,12 @@ describe("uploads.resume", () => {
     );
   });
 
-  it("fails clearly on an API that can't sign a new target", async () => {
-    const { fetch } = router((call) =>
-      call.method === "GET" ? json(upload()) : apiError(404, "not_found"),
+  it("fails clearly on production's API, which can't sign a new target", async () => {
+    const { fetch, routes } = router((call) =>
+      call.method === "GET" ? json(production()) : apiError(404, "not_found"),
     );
     await expect(client(fetch).uploads.resume("u1", FILE)).rejects.toThrow(/can't resume/u);
+    expect(routes()).toEqual(["GET /uploads/u1", "POST /uploads/u1/target"]);
   });
 });
 
