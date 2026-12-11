@@ -552,7 +552,11 @@ await device.wait();
 const zerogen = new ZeroGen({ tokenStore });
 ```
 
-Never keep the sign-in in a project file, a log or anything you share. A
+Never keep the sign-in in a project file, a log or anything you share.
+`FileTokenStore` makes its file readable only by its user, except on Windows,
+where the file takes its folder's permissions: `defaultTokenStore()`'s folder,
+in `%APPDATA%`, is private to the account, but a `FileTokenStore` elsewhere
+can be read by anyone who can read its folder. A
 client refreshes the access token before it expires. A store that several
 processes share also implements `lock`, so that one refreshes at a time, as
 `FileTokenStore` does. When the sign-in ends, a request rejects with a
