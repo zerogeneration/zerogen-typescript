@@ -488,6 +488,31 @@ describe("uploads.upload", () => {
     expect(routes()).not.toContain("POST /uploads/u1/complete");
   });
 
+  it("stops asking for a new target when a part fails for good", async () => {
+    let targetAsked: () => void = () => {};
+    const asked = new Promise<void>((resolve) => {
+      targetAsked = resolve;
+    });
+    const { fetch } = router(async (call) => {
+      if (call.url === `${BASE}/uploads`) return json(upload({ upload: parts() }), 201);
+      if (call.url.endsWith("/target")) {
+        targetAsked();
+        return new Promise<Response>((_, reject) =>
+          call.signal?.addEventListener("abort", () => reject(call.signal?.reason)),
+        );
+      }
+      if (call.url.startsWith(`${STORAGE}/u1/1`)) return storageRefusal();
+      if (call.url.startsWith(`${STORAGE}/u1/2`)) {
+        await asked;
+        return new Response("", { status: 400 });
+      }
+      return new Response(null);
+    });
+    await expect(
+      client(fetch).uploads.upload(FILE, { filename: "cut.mov", partConcurrency: 2 }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
   it("stops when the caller aborts", async () => {
     const controller = new AbortController();
     const { fetch } = router((call) => {
@@ -587,6 +612,17 @@ describe("uploads.resume", () => {
     await expect(
       client(fetch).uploads.resume("u1", new TextEncoder().encode("012345678")),
     ).rejects.toThrow(TypeError);
+    expect(calls.filter(isStorage)).toEqual([]);
+  });
+
+  it("refuses a file larger than the parts allow, when the last part is stored", async () => {
+    const { fetch, calls } = router((call) => {
+      if (call.method === "GET") return json(upload());
+      return json(upload({ upload: parts([2]) }));
+    });
+    await expect(client(fetch).uploads.resume("u1", new Uint8Array(100))).rejects.toThrow(
+      TypeError,
+    );
     expect(calls.filter(isStorage)).toEqual([]);
   });
 

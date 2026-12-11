@@ -253,8 +253,11 @@ export class Uploads {
     partConcurrency: number,
   ): Promise<Upload & { status: "ready"; inputAssetId: string }> {
     const uploadId = answer.body.id;
-    const reissue = () =>
-      this.#client.call<Upload>({ method: "POST", path: `${path(uploadId)}/target` }, request);
+    const reissue = (signal = request.signal) =>
+      this.#client.call<Upload>(
+        { method: "POST", path: `${path(uploadId)}/target` },
+        { ...request, signal },
+      );
     const transfer = async (from: Answer) => {
       if (from.body.status !== "upload_required") return;
       await sendBytes(this.#client, from.body.upload ? from : await reissue(), blob, reissue, {

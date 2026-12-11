@@ -44,7 +44,7 @@ export async function sendBytes(
   client: ZeroGen,
   answer: Answer,
   blob: Blob,
-  reissue: () => Promise<Answer>,
+  reissue: (signal: AbortSignal) => Promise<Answer>,
   options: TransferOptions,
 ): Promise<void> {
   const target = answer.body.upload;
@@ -69,6 +69,13 @@ export async function sendBytes(
       pieces.set(0, { offsetBytes: 0, sizeBytes: blob.size, url: next.url, stale: false });
       return;
     }
+    // Only the last part may be short, so the parts fix the file's size to
+    // within one part, even when the target lists only the parts still missing.
+    const largest = next.partCount * next.partSizeBytes;
+    if (blob.size <= largest - next.partSizeBytes || blob.size > largest)
+      throw new TypeError(
+        `The file has ${blob.size} bytes, which doesn't match upload ${uploadId}.`,
+      );
     const listed = new Set<number>();
     for (const part of next.parts) {
       const end = part.offsetBytes + part.sizeBytes;
@@ -112,7 +119,7 @@ export async function sendBytes(
         );
       idleReissues++;
       try {
-        last = await reissue();
+        last = await reissue(signal);
       } catch (error) {
         if (error instanceof ZeroGenError && error.status === 404)
           throw cantSignTarget(
