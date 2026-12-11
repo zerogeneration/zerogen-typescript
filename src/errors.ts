@@ -25,8 +25,8 @@ export class ZeroGenError extends Error {
   readonly requestId: string | undefined;
   readonly headers: Headers;
 
-  constructor(status: number, error: ApiError, headers: Headers) {
-    super(error.message);
+  constructor(status: number, error: ApiError, headers: Headers, options?: ErrorOptions) {
+    super(error.message, options);
     this.status = status;
     this.code = error.code;
     this.param = error.param ?? undefined;

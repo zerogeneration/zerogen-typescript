@@ -86,7 +86,7 @@ export async function sendBytes(
     ? AbortSignal.any([options.signal, controller.signal])
     : controller.signal;
   let idleReissues = 0;
-  let refusal: unknown;
+  let refusal: ZeroGenError | undefined;
   let reissuing: Promise<void> | undefined;
 
   const renew = () =>
@@ -98,9 +98,10 @@ export async function sendBytes(
         upload = await reissue();
       } catch (error) {
         if (error instanceof ZeroGenError && error.status === 404)
-          throw new Error(
+          throw cantSignTarget(
             `Upload ${uploadId}'s target expired, and this API can't sign a new one. Upload the file again.`,
-            { cause: refusal ?? error },
+            error,
+            refusal,
           );
         // It no longer waits for bytes: completing says where it stands.
         if (error instanceof ZeroGenError && error.code === "invalid_state") {
@@ -170,6 +171,25 @@ export async function sendBytes(
   );
   if (options.signal?.aborted) throw options.signal.reason;
   if (failure) throw failure.error;
+}
+
+/**
+ * @internal The error for an API without `POST /uploads/{uploadId}/target`,
+ * which answers it 404. Its status, code, headers and `cause` are storage's
+ * refusal when one asked for the target, and the 404 otherwise.
+ */
+export function cantSignTarget(
+  message: string,
+  notFound: ZeroGenError,
+  refusal?: ZeroGenError,
+): ZeroGenError {
+  const source = refusal ?? notFound;
+  return new ZeroGenError(
+    source.status,
+    { code: source.code, message, param: null, retryable: false, details: null },
+    source.headers,
+    { cause: source },
+  );
 }
 
 function expired(uploadId: string): Error {

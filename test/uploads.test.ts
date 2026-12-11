@@ -363,10 +363,20 @@ describe("uploads.upload", () => {
     const error = await client(fetch)
       .uploads.upload(FILE, { filename: "shot.png" })
       .catch((caught: unknown) => caught);
-    expect((error as Error).message).toBe(
-      "Upload u1's target expired, and this API can't sign a new one. Upload the file again.",
-    );
-    expect((error as Error).cause).toMatchObject({ status: 403 });
+    expect(error).toBeInstanceOf(ZeroGenError);
+    expect(error).toMatchObject({
+      message:
+        "Upload u1's target expired, and this API can't sign a new one. Upload the file again.",
+      status: 403,
+      code: "unexpected_response",
+      retryable: false,
+      param: undefined,
+      details: undefined,
+      requestId: undefined,
+    });
+    expect((error as ZeroGenError).cause).toBeInstanceOf(ZeroGenError);
+    expect((error as ZeroGenError).cause).toMatchObject({ status: 403 });
+    expect((error as ZeroGenError).message).not.toContain("secret");
     expect(routes()).toEqual(["POST /uploads", `PUT ${STORAGE}/u1`, "POST /uploads/u1/target"]);
   });
 
@@ -379,10 +389,16 @@ describe("uploads.upload", () => {
     const error = await client(fetch)
       .uploads.upload(FILE, { filename: "shot.png" })
       .catch((caught: unknown) => caught);
-    expect((error as Error).message).toBe(
-      "Upload u1's target expired, and this API can't sign a new one. Upload the file again.",
-    );
-    expect((error as Error).cause).toMatchObject({ status: 404, code: "not_found" });
+    expect(error).toBeInstanceOf(ZeroGenError);
+    expect(error).toMatchObject({
+      message:
+        "Upload u1's target expired, and this API can't sign a new one. Upload the file again.",
+      status: 404,
+      code: "not_found",
+      retryable: false,
+      requestId: "req_test",
+    });
+    expect((error as ZeroGenError).cause).toMatchObject({ status: 404, code: "not_found" });
     expect(routes()).toEqual(["POST /uploads", "POST /uploads/u1/target"]);
   });
 
@@ -528,7 +544,18 @@ describe("uploads.resume", () => {
     const { fetch, routes } = router((call) =>
       call.method === "GET" ? json(production()) : apiError(404, "not_found"),
     );
-    await expect(client(fetch).uploads.resume("u1", FILE)).rejects.toThrow(/can't resume/u);
+    const error = await client(fetch)
+      .uploads.resume("u1", FILE)
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ZeroGenError);
+    expect(error).toMatchObject({
+      message:
+        "This API can't sign a new target for an upload, so it can't resume one. Upload the file again.",
+      status: 404,
+      code: "not_found",
+      retryable: false,
+    });
+    expect((error as ZeroGenError).cause).toMatchObject({ status: 404, code: "not_found" });
     expect(routes()).toEqual(["GET /uploads/u1", "POST /uploads/u1/target"]);
   });
 });

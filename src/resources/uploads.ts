@@ -1,7 +1,7 @@
 import type { RequestOptions, ZeroGen } from "../client.js";
 import { UploadFailedError, ZeroGenError } from "../errors.js";
 import type { CreateUploadRequest, DeclareUploadRequest, Upload } from "../types.js";
-import { sendBytes } from "../upload-transfer.js";
+import { cantSignTarget, sendBytes } from "../upload-transfer.js";
 import type { WaitOptions } from "./runs.js";
 
 type MimeType = CreateUploadRequest["mimeType"];
@@ -198,9 +198,9 @@ export class Uploads {
         .call<Upload>({ method: "POST", path: `${path(uploadId)}/target` }, request)
         .catch((error: unknown) => {
           if (error instanceof ZeroGenError && error.status === 404)
-            throw new Error(
+            throw cantSignTarget(
               "This API can't sign a new target for an upload, so it can't resume one. Upload the file again.",
-              { cause: error },
+              error,
             );
           throw error;
         });

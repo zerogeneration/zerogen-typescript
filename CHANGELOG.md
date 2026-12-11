@@ -42,8 +42,9 @@ Only types change, and what `uploads.complete` can resolve with.
   and `uploads.get` take `wait`. Each `complete` attempt may take 15 minutes
   by default.
 - Against an API without recoverable uploads, `complete` answers ready at
-  once, and a target that expires fails with a message saying the API can't
-  sign a new one.
+  once. A target that expires there, and `resume`, throw a `ZeroGenError`
+  saying the API can't sign a new target. Its status, code and `cause` are
+  storage's refusal, or the API's `404` when storage refused nothing.
 - Uploads work the same with an API key or a sign-in, and with the
   `organization` option. Requests to storage carry neither your credential
   nor `ZeroGen-Organization`.
