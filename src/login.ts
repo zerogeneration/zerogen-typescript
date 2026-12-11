@@ -25,7 +25,12 @@ const SCOPES = [
  * ZeroGen's own apps' client IDs for each API address, live and test, which
  * `startLogin` uses without a `clientId`.
  */
-const APPS: Record<string, { live?: string; test?: string } | undefined> = {};
+const APPS: Record<string, { live?: string; test?: string } | undefined> = {
+  "https://api.zerogen.com/v1": {
+    live: "client_01M9HXZHJ3R5A8GFD3842S48YY",
+    test: "client_01M9HXZHR24R4301EHXACSX46F",
+  },
+};
 
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 const REFRESH_EARLY_MS = 60_000;

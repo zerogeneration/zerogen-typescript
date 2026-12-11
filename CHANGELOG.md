@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1
+
+- Sign in with ZeroGen works against production without a client ID:
+  `login()` and `startLogin` use ZeroGen's own SDK app, live or with
+  `test: true`. An app that shows the code itself still passes its own
+  `clientId`.
+
 ## 0.6.0
 
 This release follows the API's one name for each idea, and breaks code

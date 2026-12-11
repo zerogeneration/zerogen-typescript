@@ -190,7 +190,23 @@ describe("startLogin", () => {
     expect(error).toMatchObject({ code: "login_unavailable" });
   });
 
-  it("needs a client ID until ZeroGen's own apps are registered", async () => {
+  it("signs in to production with ZeroGen's own SDK app, live or test", async () => {
+    const production = "https://api.zerogen.com/v1";
+    for (const [test, clientId] of [
+      [false, "client_01M9HXZHJ3R5A8GFD3842S48YY"],
+      [true, "client_01M9HXZHR24R4301EHXACSX46F"],
+    ] as const) {
+      const { fetch, calls } = fakeFetch(
+        json({ resource: production, authorization_servers: [ISSUER] }),
+        ...discovery().slice(1),
+        device(),
+      );
+      await startLogin({ baseURL: production, test, tokenStore: new MemoryStore(), fetch });
+      expect(form(calls[2]).client_id).toBe(clientId);
+    }
+  });
+
+  it("needs a client ID for an API address ZeroGen has no app for", async () => {
     const { fetch } = fakeFetch(...discovery());
     await expect(
       startLogin({ baseURL: RESOURCE, test: true, tokenStore: new MemoryStore(), fetch }),
