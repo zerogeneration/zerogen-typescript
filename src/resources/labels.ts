@@ -16,7 +16,7 @@ export class Labels {
     this.#client = client;
   }
 
-  /** Lists the organization's active labels, and archived ones with `includeArchived`. */
+  /** Lists the organization's active labels, or with `archived: true` only its archived ones, for owners and admins. */
   list(query: LabelListQuery = {}, options?: RequestOptions): PagePromise<Label> {
     return this.#client.list({ method: "GET", path: "/labels", query }, options);
   }

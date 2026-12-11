@@ -29,7 +29,7 @@ export class ZeroGenError extends Error {
     super(error.message);
     this.status = status;
     this.code = error.code;
-    this.param = error.param;
+    this.param = error.param ?? undefined;
     this.retryable = error.retryable;
     this.details = isRecord(error.details) ? error.details : undefined;
     this.reason = typeof this.details?.reason === "string" ? this.details.reason : undefined;
@@ -48,7 +48,9 @@ export class ZeroGenError extends Error {
       error = {
         code: "unexpected_response",
         message: `HTTP ${response.status}${text ? `: ${text.slice(0, 200)}` : ""}`,
+        param: null,
         retryable: response.status === 429 || response.status >= 500,
+        details: null,
       };
     return new ZeroGenError(response.status, error, response.headers);
   }
@@ -78,7 +80,9 @@ export async function storageError(response: Response): Promise<ZeroGenError> {
     {
       code: "unexpected_response",
       message: `Storage answered HTTP ${response.status}${reason ? `: ${reason}` : ""}`,
+      param: null,
       retryable: response.status === 429 || response.status >= 500,
+      details: null,
     },
     response.headers,
   );

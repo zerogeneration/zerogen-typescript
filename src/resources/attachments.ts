@@ -2,14 +2,11 @@ import type { RequestOptions, ZeroGen } from "../client.js";
 import type { PagePromise } from "../pagination.js";
 import type {
   Attachment,
-  AttachmentCreate,
   AttachmentDeleteQuery,
   AttachmentDelete,
   AttachmentDetail,
   AttachmentGetQuery,
   AttachmentListQuery,
-  AttachmentRestore,
-  AttachmentRevise,
   AttachmentVersion,
   AttachmentVersionListQuery,
   CreateAttachmentRequest,
@@ -33,7 +30,7 @@ export class Attachments {
   /**
    * Lists a project's live attachments, including its folders', Story clips'
    * and assets', most recently updated first. Each has its `description` and
-   * its body's size in `bytes`, without the body. Narrow it with `folderId`,
+   * its body's size in `sizeBytes`, without the body. Narrow it with `folderId`,
    * `clipId` or `assetId`: at most one.
    */
   list(
@@ -54,7 +51,7 @@ export class Attachments {
    * to 64 KiB of UTF-8. A matching title with an identical description and
    * body comes back `unchanged`; different text under that title is refused.
    */
-  create(body: CreateAttachmentRequest, options?: RequestOptions): Promise<AttachmentCreate> {
+  create(body: CreateAttachmentRequest, options?: RequestOptions): Promise<Attachment> {
     return this.#client.request({ method: "POST", path: "/attachments", body }, options);
   }
 
@@ -77,7 +74,7 @@ export class Attachments {
     attachmentId: string,
     body: ReviseAttachmentRequest,
     options?: RequestOptions,
-  ): Promise<AttachmentRevise> {
+  ): Promise<Attachment> {
     return this.#client.request({ method: "PATCH", path: path(attachmentId), body }, options);
   }
 
@@ -103,7 +100,7 @@ export class Attachments {
     attachmentId: string,
     body: RestoreAttachmentRequest,
     options?: RequestOptions,
-  ): Promise<AttachmentRestore> {
+  ): Promise<Attachment> {
     return this.#client.request(
       { method: "POST", path: `${path(attachmentId)}/restore`, body },
       options,

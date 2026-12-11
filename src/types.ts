@@ -35,7 +35,6 @@ export type Asset = Schemas["Asset"];
 export type AssetDetail = Schemas["AssetDetail"];
 export type AssetPreview = Schemas["AssetPreview"];
 export type DeclareUploadRequest = Schemas["DeclareUploadRequest"];
-export type AssetDeclaration = Schemas["AssetDeclaration"];
 export type UpdateAssetRequest = Schemas["UpdateAssetRequest"];
 export type AssetDelete = Schemas["AssetDelete"];
 export type AssetBatchRequest = Schemas["AssetBatchRequest"];
@@ -64,8 +63,6 @@ export type CreateFolderRequest = Schemas["CreateFolderRequest"];
 export type UpdateFolderRequest = Schemas["UpdateFolderRequest"];
 export type MoveAssetsRequest = Schemas["MoveAssetsRequest"];
 export type FolderDelete = Schemas["FolderDelete"];
-export type RestoreFolderRequest = Schemas["RestoreFolderRequest"];
-export type FolderRestore = Schemas["FolderRestore"];
 export type Label = Schemas["Label"];
 export type CreateLabelRequest = Schemas["CreateLabelRequest"];
 export type UpdateLabelRequest = Schemas["UpdateLabelRequest"];
@@ -82,16 +79,17 @@ export type AttachmentVersion = Schemas["AttachmentVersion"];
 export type CreateAttachmentRequest = Schemas["CreateAttachmentRequest"];
 export type ReviseAttachmentRequest = Schemas["ReviseAttachmentRequest"];
 export type RestoreAttachmentRequest = Schemas["RestoreAttachmentRequest"];
-export type AttachmentCreate = Schemas["AttachmentCreate"];
-export type AttachmentRevise = Schemas["AttachmentRevise"];
 export type AttachmentDelete = Schemas["AttachmentDelete"];
-export type AttachmentRestore = Schemas["AttachmentRestore"];
 export type BucketConnection = Schemas["BucketConnection"];
 export type BucketEntry = Schemas["BucketEntry"];
 export type BucketImport = Schemas["BucketImport"];
 export type BucketExport = Schemas["BucketExport"];
 export type ImportFromBucketRequest = Schemas["ImportFromBucketRequest"];
 export type ExportToBucketRequest = Schemas["ExportToBucketRequest"];
+export type Clip = Schemas["Clip"];
+export type ClipDetail = Schemas["ClipDetail"];
+export type ClipVersion = Schemas["ClipVersion"];
+export type AttachClipVersionRequest = Schemas["AttachClipVersionRequest"];
 export type ApiError = Schemas["Error"];
 /** More facts about an error; each code says which it carries. */
 export type ErrorDetails = NonNullable<ApiError["details"]>;
@@ -127,19 +125,13 @@ export type RunListQuery = Omit<Query<"listRuns">, "createdAfter" | "createdBefo
   createdBefore?: Date | string;
 };
 export type ProjectListQuery = Query<"listProjects">;
-export type AssetSearchQuery = Omit<Query<"searchAssets">, "favorite"> & {
-  /** Only the organization's favorites. */
-  favorite?: boolean;
-};
+export type AssetSearchQuery = Query<"searchAssets">;
 export type LineageListQuery = Query<"listAssetSources">;
 export type AssetFolderListQuery = Query<"listAssetFolders">;
 export type LutListQuery = Query<"listLuts">;
 export type FolderListQuery = Omit<Query<"listFolders">, "projectId">;
 export type FolderDeleteQuery = Query<"deleteFolder">;
-export type LabelListQuery = Omit<Query<"listLabels">, "includeArchived"> & {
-  /** Also list archived labels; owners and admins only. */
-  includeArchived?: boolean;
-};
+export type LabelListQuery = Query<"listLabels">;
 export type NamingPresetListQuery = Omit<Query<"listNamingPresets">, "projectId">;
 export type SkillListQuery = Query<"listSkills">;
 export type SkillGetQuery = Query<"getSkill">;
@@ -148,6 +140,8 @@ export type AttachmentGetQuery = Query<"getAttachment">;
 export type AttachmentDeleteQuery = Query<"deleteAttachment">;
 export type AttachmentVersionListQuery = Query<"listAttachmentVersions">;
 export type BucketFileListQuery = Query<"listBucketFiles">;
+export type ClipListQuery = Omit<Query<"listClips">, "projectId">;
+export type ClipVersionListQuery = Query<"listClipVersions">;
 
 /**
  * The recipe form with the step `Has` and without `Lacks`. Forms are told
