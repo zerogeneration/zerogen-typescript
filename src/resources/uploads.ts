@@ -2,12 +2,12 @@ import type { RequestOptions, ZeroGen } from "../client.js";
 import { ZeroGenError } from "../errors.js";
 import type { CreateUploadRequest, DeclareUploadRequest, Upload } from "../types.js";
 
-type ContentType = CreateUploadRequest["contentType"];
+type MimeType = CreateUploadRequest["mimeType"];
 
 /** Files up to this size get a SHA-256 digest, so an identical file in the project is reused. */
 const DIGEST_MAX_BYTES = 64 * 1024 * 1024;
 
-const CONTENT_TYPES: Record<string, ContentType> = {
+const MIME_TYPES: Record<string, MimeType> = {
   aac: "audio/aac",
   aif: "audio/aiff",
   aiff: "audio/aiff",
@@ -37,7 +37,7 @@ export type UploadSource = Blob | ArrayBuffer | Uint8Array;
 /** An upload whose Library asset is ready to use as a run input. */
 export type ReadyUpload = Upload & {
   status: "ready";
-  assetId: string;
+  inputAssetId: string;
   /**
    * Whether ZeroGen recorded the `declaration`. It's false without one, and
    * when the project already had an identical file that can't take it: one
@@ -53,7 +53,7 @@ export interface UploadFileOptions extends Omit<RequestOptions, "idempotencyKey"
   /** Defaults to the name of a `File`. */
   filename?: string;
   /** Defaults to the `Blob`'s type, then to the type the filename's extension implies. */
-  contentType?: ContentType;
+  mimeType?: MimeType;
   /** The project to upload into; the organization's default project when omitted. */
   projectId?: string;
   /** A folder in that project to add the asset to. */
@@ -83,14 +83,14 @@ export class Uploads {
 
   /**
    * Uploads a file into the Library and resolves when it's ready to use as a
-   * run input, with its `assetId`. In Node.js, read a file with
+   * run input, with its `inputAssetId`. In Node.js, read a file with
    * `fs.openAsBlob(path)`. With a `declaration`, an identical file already in
    * the project is declared instead, if it can be: check `declarationRecorded`.
    */
   async upload(file: UploadSource, options: UploadFileOptions = {}): Promise<ReadyUpload> {
     const {
       filename: name,
-      contentType: type,
+      mimeType: type,
       projectId,
       folderId,
       sha256,
@@ -102,13 +102,13 @@ export class Uploads {
     const filename =
       name ?? ("name" in blob && typeof blob.name === "string" ? blob.name : undefined);
     if (!filename) throw new TypeError("Pass filename to upload a file that has no name.");
-    const contentType = type || (blob.type as ContentType) || CONTENT_TYPES[extension(filename)];
-    if (!contentType)
-      throw new TypeError(`Pass contentType: ${filename} has no type ZeroGen recognizes.`);
+    const mimeType = type || (blob.type as MimeType) || MIME_TYPES[extension(filename)];
+    if (!mimeType)
+      throw new TypeError(`Pass mimeType: ${filename} has no type ZeroGen recognizes.`);
     let upload = await this.create(
       {
         filename,
-        contentType,
+        mimeType,
         sizeBytes: blob.size,
         sha256: sha256 ?? (blob.size <= DIGEST_MAX_BYTES ? await digest(blob) : undefined),
         projectId,
@@ -127,13 +127,13 @@ export class Uploads {
       );
       upload = await this.complete(upload.id, rest);
     }
-    if (upload.status !== "ready" || upload.assetId === null)
+    if (upload.status !== "ready" || upload.inputAssetId === null)
       throw new Error(`Upload ${upload.id} isn't ready.`);
-    const ready = { ...upload, status: "ready" as const, assetId: upload.assetId };
+    const ready = { ...upload, status: "ready" as const, inputAssetId: upload.inputAssetId };
     if (!declaration || ready.runId) return { ...ready, declarationRecorded: Boolean(declaration) };
     // No run means the project had an identical file, and the declaration went unrecorded.
     try {
-      await this.#client.assets.declare(ready.assetId, declaration, rest);
+      await this.#client.assets.declare(ready.inputAssetId, declaration, rest);
       return { ...ready, declarationRecorded: true };
     } catch (error) {
       if (undeclarable(error)) return { ...ready, declarationRecorded: false };
@@ -147,17 +147,17 @@ export class Uploads {
   }
 
   /** Reads one of your uploads. */
-  get(id: string, options?: RequestOptions): Promise<Upload> {
+  get(uploadId: string, options?: RequestOptions): Promise<Upload> {
     return this.#client.request(
-      { method: "GET", path: `/uploads/${encodeURIComponent(id)}` },
+      { method: "GET", path: `/uploads/${encodeURIComponent(uploadId)}` },
       options,
     );
   }
 
   /** Checks the uploaded bytes and makes them a Library asset. Completing again returns the same asset. */
-  complete(id: string, options?: RequestOptions): Promise<Upload> {
+  complete(uploadId: string, options?: RequestOptions): Promise<Upload> {
     return this.#client.request(
-      { method: "POST", path: `/uploads/${encodeURIComponent(id)}/complete` },
+      { method: "POST", path: `/uploads/${encodeURIComponent(uploadId)}/complete` },
       options,
     );
   }

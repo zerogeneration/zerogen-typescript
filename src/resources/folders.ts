@@ -8,9 +8,7 @@ import type {
   FolderDelete,
   FolderDeleteQuery,
   FolderListQuery,
-  FolderRestore,
   MoveAssetsRequest,
-  RestoreFolderRequest,
   UpdateFolderRequest,
 } from "../types.js";
 
@@ -101,9 +99,9 @@ export class Folders {
 
   /**
    * Deletes a folder and its subfolders. With `assets: "keep"` their assets stay
-   * in the Library; with `assets: "trash"` they go to Recently deleted, including
-   * from their other folders. The response's `eventId` undoes it with `restore`
-   * until `undoUntil`, an hour later. It needs the `library:delete` scope, which
+   * in the Library; with `assets: "delete"` they go to Recently deleted,
+   * including from their other folders. `restore` undoes it until the
+   * response's `restorableUntilAt`, 30 days later. It needs the `library:delete` scope, which
    * has to be granted explicitly, and only admins can delete a LucidLink-linked
    * folder. A test key can't delete folders.
    */
@@ -116,12 +114,12 @@ export class Folders {
   }
 
   /**
-   * Undoes your own folder deletion by its `eventId`, within an hour, restoring
-   * its folders, their placements, and the assets it trashed. It needs the
-   * `library:organize` scope. A test key can't restore folders.
+   * Undoes your own latest deletion of a folder, within 30 days, restoring its
+   * subfolders, their placements, and the assets it moved to Recently deleted.
+   * It needs the `library:organize` scope. A test key can't restore folders.
    */
-  restore(body: RestoreFolderRequest, options?: RequestOptions): Promise<FolderRestore> {
-    return this.#client.request({ method: "POST", path: "/folders/restore", body }, options);
+  restore(folderId: string, options?: RequestOptions): Promise<Folder> {
+    return this.#client.request({ method: "POST", path: `${path(folderId)}/restore` }, options);
   }
 
   /**

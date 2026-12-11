@@ -1,16 +1,40 @@
 # Changelog
 
-## 0.6.0-rc.1
+## 0.6.0
 
-A pre-release, for building against ZeroGen's staging API before Sign in with
-ZeroGen reaches production. Install it with `npm install @zerogen/sdk@next`.
-It doesn't yet know ZeroGen's own apps, so signing in takes the client ID
-ZeroGen gives you as `clientId`, and the staging API's address as `baseURL`
-or `ZEROGEN_BASE_URL`.
+This release follows the API's one name for each idea, and breaks code
+written for 0.5.0: the API took the new names without aliases, so 0.5.0's
+uploads and run reads fail against it. It also adds Sign in with ZeroGen and
+Story clips.
 
-This release needs the API's Sign in with ZeroGen contract: it reads the new
-`app` and `organizations` fields of `me()`, which an older deployment of the
-API doesn't return.
+### Migrating from 0.5.0
+
+| 0.5.0                                                                            | 0.6.0                                                                            |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| A run input's and a declaration source's `asset`                                 | `assetId`                                                                        |
+| `Run["finishedAt"]`                                                              | `endedAt`                                                                        |
+| `uploads.upload(file, { contentType })` and `CreateUploadRequest["contentType"]` | `mimeType`                                                                       |
+| `ReadyUpload["assetId"]` and `Upload["assetId"]`                                 | `inputAssetId`                                                                   |
+| A declaration's role `initial-frame`                                             | `start-frame`                                                                    |
+| `assets.declare` resolving with an `AssetDeclaration`                            | it resolves with the `Asset`                                                     |
+| `assets.search({ favorite: false })` sent no filter                              | it lists only assets that aren't favorites                                       |
+| `assets.delete` resolving with `assetId` and `projectId`                         | `id`                                                                             |
+| `LineageAsset["assetId"]` and `deleted`                                          | `id` and `deletedAt`                                                             |
+| `AssetFolder["folderId"]`                                                        | `id`                                                                             |
+| `folders.delete(folderId, { assets: "trash" })`                                  | `{ assets: "delete" }`                                                           |
+| `FolderDelete`'s `folderId`, `eventId` and `undoUntil`                           | `id`, `deletedAt` and `restorableUntilAt`, 30 days later                         |
+| `folders.restore({ eventId })`, resolving with a `FolderRestore`                 | `folders.restore(folderId)`, resolving with the `Folder`                         |
+| An attachment's `attachmentId`, `bytes` and `savedAt`                            | `id`, `sizeBytes` and `updatedAt`                                                |
+| An attachment version's `savedBy`                                                | `updatedBy`, `updatedVia` and `updatedViaClient`                                 |
+| `attachments.create`, `revise` and `restore` resolving with a receipt            | they resolve with the `Attachment`                                               |
+| `attachments.delete` resolving with `outcome`, `projectId` and `version`         | `id` and `deletedAt`                                                             |
+| `Label["archived"]`                                                              | `archivedAt`, null while active                                                  |
+| `labels.list({ includeArchived: true })`, listing both kinds                     | `labels.list({ archived: true })`, listing only archived labels                  |
+| A bucket file's `type` and `contentType`                                         | `kind` and `mimeType`                                                            |
+| `exportAsset(bucketConnectionId, { folder })`                                    | `{ destinationPath }`                                                            |
+| `ZeroGenError["param"]`                                                          | unchanged; the API now sends `param` and `details` as null when they don't apply |
+
+### Changes
 
 - Sign in with ZeroGen: `startLogin` signs a person in through a browser with
   a device code, keeping the sign-in in a `TokenStore` you provide, and a
@@ -24,6 +48,17 @@ API doesn't return.
 - `me()` returns `app` for a signed-in app, with `apiKey` then null, and
   `organizations`, every organization the credential can act in. Code that
   reads `me().apiKey` now checks it for null.
+- Story clips: `clips.list`, `get` and `versions` read a project's clips and
+  their versions, and `clips.attachVersion` adds a ready Library image or
+  video as a clip's newest version, with the `story:read` and `story:edit`
+  scopes.
+- `assets.search` takes `deleted: true` for assets in Recently deleted, and
+  each asset has `deletedAt`.
+- `me().user` has the person's `name`.
+- Fields the API used to leave out are now present: a run output's `warnings`
+  and `draft`, a run's `hold`, an upload's `folder`, an asset's `declared`
+  and `attachmentCount`, and a label's `assetCount`, as empty, zero or null.
+- Types from the current API, including new models.
 
 ## 0.5.0
 

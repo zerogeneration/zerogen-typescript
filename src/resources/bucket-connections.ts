@@ -43,12 +43,12 @@ export class BucketConnections {
    * export, is refused with status 409.
    */
   files(
-    connectionId: string,
+    bucketConnectionId: string,
     query: BucketFileListQuery = {},
     options?: RequestOptions,
   ): PagePromise<BucketEntry> {
     return this.#client.list(
-      { method: "GET", path: `${path(connectionId)}/files`, query },
+      { method: "GET", path: `${path(bucketConnectionId)}/files`, query },
       options,
     );
   }
@@ -62,12 +62,12 @@ export class BucketConnections {
    * charges nothing; reading the bucket may cost its owner a fee.
    */
   importFiles(
-    connectionId: string,
+    bucketConnectionId: string,
     body: ImportFromBucketRequest,
     options?: RequestOptions,
   ): Promise<BucketImport> {
     return this.#client.request(
-      { method: "POST", path: `${path(connectionId)}/import`, body },
+      { method: "POST", path: `${path(bucketConnectionId)}/import`, body },
       options,
     );
   }
@@ -80,17 +80,17 @@ export class BucketConnections {
    * file beside it, reported in `sidecar`. Exporting charges nothing.
    */
   exportAsset(
-    connectionId: string,
+    bucketConnectionId: string,
     body: ExportToBucketRequest,
     options?: RequestOptions,
   ): Promise<BucketExport> {
     return this.#client.request(
-      { method: "POST", path: `${path(connectionId)}/export`, body },
+      { method: "POST", path: `${path(bucketConnectionId)}/export`, body },
       options,
     );
   }
 }
 
-function path(connectionId: string): string {
-  return `/bucket-connections/${encodeURIComponent(connectionId)}`;
+function path(bucketConnectionId: string): string {
+  return `/bucket-connections/${encodeURIComponent(bucketConnectionId)}`;
 }

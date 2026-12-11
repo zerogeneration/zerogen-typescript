@@ -7,7 +7,7 @@ import ZeroGen, {
   type CreateNamingPresetRequest,
   type Creator,
   type FolderDelete,
-  type FolderRestore,
+  type Folder,
   type FrameRecipe,
   type ImageRecipe,
   type LineageAsset,
@@ -109,12 +109,7 @@ describe("Library", () => {
         (z) => z.folders.delete("f1", { assets: "keep" }),
         "/folders/f1?assets=keep",
       ],
-      [
-        "POST /folders/restore",
-        (z) => z.folders.restore({ eventId: "e1" }),
-        "/folders/restore",
-        { eventId: "e1" },
-      ],
+      ["POST /folders/f1/restore", (z) => z.folders.restore("f1"), "/folders/f1/restore"],
       [
         "POST /folders/f1/assets",
         (z) => z.folders.addAssets("f1", { assetIds }),
@@ -133,11 +128,7 @@ describe("Library", () => {
         "/folders/f1/assets/remove",
         { assetIds },
       ],
-      [
-        "GET /labels",
-        (z) => z.labels.list({ includeArchived: false }),
-        "/labels?includeArchived=false",
-      ],
+      ["GET /labels", (z) => z.labels.list({ archived: true }), "/labels?archived=true"],
       ["GET /labels/l1", (z) => z.labels.get("l1"), "/labels/l1"],
       ["POST /labels", (z) => z.labels.create({ name: "Hero" }), "/labels", { name: "Hero" }],
       [
@@ -243,9 +234,26 @@ describe("Library", () => {
       ],
       [
         "POST /bucket-connections/b1/export",
-        (z) => z.bucketConnections.exportAsset("b1", { assetId: "a1", folder: "out" }),
+        (z) => z.bucketConnections.exportAsset("b1", { assetId: "a1", destinationPath: "out" }),
         "/bucket-connections/b1/export",
-        { assetId: "a1", folder: "out" },
+        { assetId: "a1", destinationPath: "out" },
+      ],
+      [
+        "GET /clips",
+        (z) => z.clips.list("p1", { deleted: true }),
+        "/clips?deleted=true&projectId=p1",
+      ],
+      ["GET /clips/c1", (z) => z.clips.get("c1"), "/clips/c1"],
+      [
+        "GET /clips/c1/versions",
+        (z) => z.clips.versions("c1", { limit: 5 }),
+        "/clips/c1/versions?limit=5",
+      ],
+      [
+        "POST /clips/c1/versions",
+        (z) => z.clips.attachVersion("c1", { assetId: "a1" }),
+        "/clips/c1/versions",
+        { assetId: "a1" },
       ],
     ];
     for (const [name, call, path, body] of cases) {
@@ -261,22 +269,22 @@ describe("Library", () => {
     }
   });
 
-  it("deletes a folder on one key across retries, and restores it by its eventId", async () => {
+  it("deletes a folder on one key across retries, and restores it", async () => {
     const deletion: FolderDelete = {
-      folderId: "f1",
-      eventId: "e1",
-      undoUntil: "2026-11-03T01:00:00.000Z",
+      id: "f1",
+      deletedAt: "2026-11-03T00:00:00.000Z",
+      restorableUntilAt: "2026-12-03T00:00:00.000Z",
     };
-    const restored: FolderRestore = { rootId: "f1", parentId: null };
+    const restored = { id: "f1", parentId: null } as Folder;
     const { fetch, calls } = fakeFetch(
       apiError(503, "service_unavailable", { retryable: true, headers: { "Retry-After": "0" } }),
       json(deletion),
       json(restored),
     );
     const zerogen = client(fetch);
-    const { eventId } = await zerogen.folders.delete("f1", { assets: "trash" });
-    expect(await zerogen.folders.restore({ eventId })).toEqual(restored);
-    expect(calls[0]).toMatchObject({ method: "DELETE", url: `${BASE}/folders/f1?assets=trash` });
+    const { id } = await zerogen.folders.delete("f1", { assets: "delete" });
+    expect(await zerogen.folders.restore(id)).toEqual(restored);
+    expect(calls[0]).toMatchObject({ method: "DELETE", url: `${BASE}/folders/f1?assets=delete` });
     expect(calls[0]?.body).toBeUndefined();
     expect(calls[0]?.headers["content-type"]).toBeUndefined();
     const key = calls[0]?.headers["idempotency-key"];
@@ -284,7 +292,8 @@ describe("Library", () => {
     expect(calls[1]).toMatchObject({ method: "DELETE", url: calls[0]?.url });
     expect(calls[1]?.headers["idempotency-key"]).toBe(key);
     expect(calls[2]?.headers["idempotency-key"]).not.toBe(key);
-    expect(JSON.parse(calls[2]?.body as string)).toEqual({ eventId: "e1" });
+    expect(calls[2]).toMatchObject({ method: "POST", url: `${BASE}/folders/f1/restore` });
+    expect(calls[2]?.body).toBeUndefined();
   });
 
   it("encodes IDs into the path", async () => {
@@ -337,7 +346,7 @@ describe("Library", () => {
     expect(calls).toEqual([]);
   });
 
-  it("searches assets with repeated filters, and sends favorite only when it's true", async () => {
+  it("searches assets with repeated filters and boolean ones", async () => {
     const { fetch, calls } = fakeFetch(
       json({ data: [{ id: "a1" }], nextCursor: "c2" }),
       json({ data: [{ id: "a2" }], nextCursor: null }),
@@ -356,11 +365,11 @@ describe("Library", () => {
     await zerogen.assets.search({ favorite: false });
     expect(ids).toEqual(["a1", "a2"]);
     const query =
-      "projectId=p1&folderId=unfiled&labelId=l1&labelId=l2&resolution=4k&resolution=1080p&favorite=true";
+      "projectId=p1&folderId=unfiled&favorite=true&labelId=l1&labelId=l2&resolution=4k&resolution=1080p";
     expect(calls.map((call) => call.url)).toEqual([
       `${BASE}/assets?${query}`,
       `${BASE}/assets?${query}&cursor=c2`,
-      `${BASE}/assets`,
+      `${BASE}/assets?favorite=false`,
     ]);
   });
 });
@@ -384,6 +393,8 @@ const asset = (id: string, fields: Partial<Asset> = {}): Asset => ({
   createdVia: "api",
   declared: null,
   createdAt: "2026-10-27T00:00:00.000Z",
+  deletedAt: null,
+  attachmentCount: null,
   webUrl: "https://studio.example.com/library/a1",
   preview: null,
   ...fields,
@@ -437,6 +448,7 @@ describe("asset previews", () => {
       ...asset("a1", { preview }),
       prompt: "A lighthouse at dawn",
       promptTruncated: false,
+      attachments: null,
     };
     const { fetch } = fakeFetch(json(detail));
     const read = await client(fetch).assets.get("a1");
@@ -476,6 +488,7 @@ describe("declared provenance", () => {
       ...asset("a1", { origin: "upload", declared }),
       prompt: "A lighthouse at dawn",
       promptTruncated: false,
+      attachments: null,
       workflow,
     };
     const { fetch, calls } = fakeFetch(json(detail));
@@ -493,10 +506,10 @@ describe("declared provenance", () => {
 
   it("marks declared lineage edges", async () => {
     const source: LineageAsset = {
-      assetId: "a0",
+      id: "a0",
       depth: 1,
       found: true,
-      deleted: false,
+      deletedAt: null,
       name: "Plate",
       origin: "upload",
       mimeType: "image/png",

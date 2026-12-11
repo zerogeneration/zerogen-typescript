@@ -3,7 +3,6 @@ import { type AssetFile, downloadFile } from "../download.js";
 import type { PagePromise } from "../pagination.js";
 import type {
   Asset,
-  AssetDeclaration,
   AssetDelete,
   AssetDetail,
   AssetDownload,
@@ -36,15 +35,7 @@ export class Assets {
    * with its `preview`. Without `projectId` it searches every project.
    */
   search(query: AssetSearchQuery = {}, options?: RequestOptions): PagePromise<Asset> {
-    const { favorite, ...rest } = query;
-    return this.#client.list(
-      {
-        method: "GET",
-        path: "/assets",
-        query: { ...rest, favorite: favorite ? "true" : undefined },
-      },
-      options,
-    );
+    return this.#client.list({ method: "GET", path: "/assets", query }, options);
   }
 
   /**
@@ -106,11 +97,7 @@ export class Assets {
    * takes one declaration, from the user who uploaded it or an owner or
    * admin. Declaring `sources` also needs the `library:read` scope.
    */
-  declare(
-    assetId: string,
-    body: DeclareUploadRequest,
-    options?: RequestOptions,
-  ): Promise<AssetDeclaration> {
+  declare(assetId: string, body: DeclareUploadRequest, options?: RequestOptions): Promise<Asset> {
     return this.#client.request(
       { method: "POST", path: `${path(assetId)}/declaration`, body },
       options,

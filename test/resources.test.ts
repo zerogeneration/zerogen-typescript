@@ -84,7 +84,7 @@ describe("runs", () => {
 
   it("creates a run with the inputs its quote returned", async () => {
     const quote: Pick<Quote, "inputs"> = {
-      inputs: [{ role: "reference", asset: "a9" }],
+      inputs: [{ role: "reference", assetId: "a9" }],
     };
     const { fetch, calls } = fakeFetch(json({ id: "r1", status: "queued" }, 202));
     await client(fetch).runs.create({ model: "a/b/edit", prompt: "Dusk", inputs: quote.inputs });
@@ -137,6 +137,8 @@ describe("runs", () => {
         preview: assetPreview,
       },
       error: null,
+      warnings: [],
+      draft: null,
     });
     const { fetch } = fakeFetch(
       json({ id: "r1", status: "succeeded", outputs: [output(0, preview), output(1, null)] }),
@@ -249,7 +251,7 @@ describe("uploads", () => {
         {
           id: "u1",
           status: "upload_required",
-          assetId: null,
+          inputAssetId: null,
           upload: {
             method: "PUT",
             url: "https://storage.example.com/u1",
@@ -260,17 +262,17 @@ describe("uploads", () => {
         201,
       ),
       new Response(null, { status: 200 }),
-      json({ id: "u1", status: "ready", assetId: "a1", upload: null }),
+      json({ id: "u1", status: "ready", inputAssetId: "a1", upload: null }),
     );
     const upload = await client(fetch).uploads.upload(bytes, {
       filename: "shot.PNG",
       projectId: "p1",
     });
-    const assetId: string = upload.assetId;
+    const assetId: string = upload.inputAssetId;
     expect(assetId).toBe("a1");
     expect(JSON.parse(calls[0]?.body as string)).toEqual({
       filename: "shot.PNG",
-      contentType: "image/png",
+      mimeType: "image/png",
       sizeBytes: 5,
       sha256: helloSha256,
       projectId: "p1",
@@ -286,15 +288,15 @@ describe("uploads", () => {
 
   it("reuses an identical file the project already has", async () => {
     const { fetch, calls } = fakeFetch(
-      json({ id: "u1", status: "ready", assetId: "a0", upload: null }),
+      json({ id: "u1", status: "ready", inputAssetId: "a0", upload: null }),
     );
     const file = new File([bytes], "clip.mov");
     const upload = await client(fetch).uploads.upload(file);
-    expect(upload.assetId).toBe("a0");
+    expect(upload.inputAssetId).toBe("a0");
     expect(upload.declarationRecorded).toBe(false);
     expect(JSON.parse(calls[0]?.body as string)).toMatchObject({
       filename: "clip.mov",
-      contentType: "video/quicktime",
+      mimeType: "video/quicktime",
     });
     expect(calls).toHaveLength(1);
   });
@@ -302,7 +304,7 @@ describe("uploads", () => {
   describe("with a declaration", () => {
     const declaration: DeclareUploadRequest = {
       tool: { name: "comfyui", integration: { name: "zerogen-nodes", version: "0.1.0" } },
-      sources: [{ asset: "s1", role: "reference" }],
+      sources: [{ assetId: "s1", role: "reference" }],
       prompt: "A lighthouse at dawn",
       workflow: { nodes: [] },
       externalRef: { system: "comfyui", id: "prompt-1" },
@@ -329,7 +331,14 @@ describe("uploads", () => {
       values: { shot: 10 },
     };
     const ready = (assetId: string, runId: string | null) =>
-      json({ id: "u1", projectId: "p1", runId, status: "ready", assetId, upload: null });
+      json({
+        id: "u1",
+        projectId: "p1",
+        runId,
+        status: "ready",
+        inputAssetId: assetId,
+        upload: null,
+      });
     const pending = () =>
       json(
         {
@@ -337,7 +346,7 @@ describe("uploads", () => {
           projectId: "p1",
           runId: "r1",
           status: "upload_required",
-          assetId: null,
+          inputAssetId: null,
           upload: { method: "PUT", url: "https://storage.example.com/u1", headers: {} },
         },
         201,
@@ -350,10 +359,10 @@ describe("uploads", () => {
         declaration,
         naming,
       });
-      expect(upload).toMatchObject({ assetId: "u1", runId: "r1", declarationRecorded: true });
+      expect(upload).toMatchObject({ inputAssetId: "u1", runId: "r1", declarationRecorded: true });
       expect(JSON.parse(calls[0]?.body as string)).toEqual({
         filename: "shot.png",
-        contentType: "image/png",
+        mimeType: "image/png",
         sizeBytes: 5,
         sha256: helloSha256,
         ...declaration,
@@ -363,16 +372,13 @@ describe("uploads", () => {
     });
 
     it("declares an identical file the project already has", async () => {
-      const { fetch, calls } = fakeFetch(
-        ready("a0", null),
-        json({ assetId: "a0", runId: "r2", asset: { id: "a0" } }),
-      );
+      const { fetch, calls } = fakeFetch(ready("a0", null), json({ id: "a0", runId: "r2" }));
       const upload = await client(fetch).uploads.upload(bytes, {
         filename: "shot.png",
         declaration,
         naming,
       });
-      expect(upload).toMatchObject({ assetId: "a0", runId: null, declarationRecorded: true });
+      expect(upload).toMatchObject({ inputAssetId: "a0", runId: null, declarationRecorded: true });
       expect(calls[1]).toMatchObject({
         method: "POST",
         url: "https://api.zerogen.com/v1/assets/a0/declaration",
@@ -386,13 +392,13 @@ describe("uploads", () => {
         pending(),
         new Response(null),
         ready("a0", null),
-        json({ assetId: "a0", runId: "r2", asset: { id: "a0" } }),
+        json({ id: "a0", runId: "r2" }),
       );
       const upload = await client(fetch).uploads.upload(bytes, {
         filename: "shot.png",
         declaration,
       });
-      expect(upload).toMatchObject({ assetId: "a0", runId: null, declarationRecorded: true });
+      expect(upload).toMatchObject({ inputAssetId: "a0", runId: null, declarationRecorded: true });
       expect(calls[3]?.url).toBe("https://api.zerogen.com/v1/assets/a0/declaration");
     });
 
@@ -409,7 +415,7 @@ describe("uploads", () => {
           declaration,
         });
         expect(upload, code).toMatchObject({
-          assetId: "a0",
+          inputAssetId: "a0",
           runId: null,
           declarationRecorded: false,
         });
@@ -436,7 +442,7 @@ describe("uploads", () => {
     const zerogen = client(fakeFetch().fetch);
     await expect(zerogen.uploads.upload(bytes)).rejects.toThrow(/filename/u);
     await expect(zerogen.uploads.upload(bytes, { filename: "notes.txt" })).rejects.toThrow(
-      /contentType/u,
+      /mimeType/u,
     );
   });
 });

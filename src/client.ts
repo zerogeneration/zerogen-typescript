@@ -4,6 +4,7 @@ import { Page, type PageBody, PagePromise } from "./pagination.js";
 import { Assets } from "./resources/assets.js";
 import { Attachments } from "./resources/attachments.js";
 import { BucketConnections } from "./resources/bucket-connections.js";
+import { Clips } from "./resources/clips.js";
 import { Folders } from "./resources/folders.js";
 import { Labels } from "./resources/labels.js";
 import { Luts } from "./resources/luts.js";
@@ -90,6 +91,7 @@ export class ZeroGen {
   readonly namingPresets: NamingPresets;
   readonly skills: Skills;
   readonly attachments: Attachments;
+  readonly clips: Clips;
   readonly bucketConnections: BucketConnections;
   readonly #credential: string | Login;
   readonly #fetch: (input: string, init: RequestInit) => Promise<Response>;
@@ -126,6 +128,7 @@ export class ZeroGen {
     this.namingPresets = new NamingPresets(this);
     this.skills = new Skills(this);
     this.attachments = new Attachments(this);
+    this.clips = new Clips(this);
     this.bucketConnections = new BucketConnections(this);
   }
 

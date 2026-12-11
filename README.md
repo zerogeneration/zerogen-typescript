@@ -146,7 +146,7 @@ const upload = await zerogen.uploads.upload(await openAsBlob("storyboard.png"), 
 const run = await zerogen.runs.createAndWait({
   model: "openai/gpt-image-2/edit",
   prompt: "Turn the sky into a sunset",
-  inputs: [{ role: "source", asset: upload.assetId }],
+  inputs: [{ role: "source", assetId: upload.inputAssetId }],
 });
 ```
 
@@ -170,7 +170,7 @@ const upload = await zerogen.uploads.upload(await openAsBlob("SH010_v003.png"), 
   filename: "SH010_v003.png",
   declaration: {
     tool: { name: "comfyui", version: "0.3.40" },
-    sources: [{ asset: plateId, role: "source" }],
+    sources: [{ assetId: plateId, role: "source" }],
     prompt: "Turn the sky into a sunset",
     workflow,
     externalRef: { system: "comfyui", id: promptId },
@@ -293,14 +293,14 @@ folders, can't be a run input, and reads as `not_found` until
 `assets.restore` puts it back in its folders.
 
 To delete a folder and its subfolders, use `folders.delete`, and choose what
-happens to their assets. `keep` leaves them in the Library. `trash` sends them
-to Recently deleted, including from their other folders. The response's
-`eventId` undoes the deletion with `folders.restore` until `undoUntil`, an hour
-later:
+happens to their assets. `keep` leaves them in the Library. `delete` sends
+them to Recently deleted, including from their other folders.
+`folders.restore` undoes the deletion until the response's
+`restorableUntilAt`, 30 days later:
 
 ```ts
-const { eventId } = await zerogen.folders.delete(folderId, { assets: "keep" });
-await zerogen.folders.restore({ eventId });
+const { restorableUntilAt } = await zerogen.folders.delete(folderId, { assets: "keep" });
+await zerogen.folders.restore(folderId);
 ```
 
 Deleting needs the `library:delete` scope, which has to be granted explicitly.
@@ -357,7 +357,7 @@ your organization, and test keys can't use them.
 ```ts
 import { ZeroGenError } from "@zerogen/sdk";
 
-const { attachmentId, version } = await zerogen.attachments.create({
+const { id: attachmentId, version } = await zerogen.attachments.create({
   projectId,
   title: "Brief",
   description: "The look for this project; read before writing a prompt.",
@@ -389,6 +389,27 @@ an `AttachmentSummary` with its description and size but no body, and lists of
 folders and assets carry an `attachmentCount` when it's above zero. Read a body
 with `attachments.get`.
 
+## Story clips
+
+`clips` reads a project's Story clips and their versions, and attaches a
+Library image or video as a clip's newest version. Reads need the
+`story:read` scope, and reading a clip or its versions also needs
+`library:read`; attaching needs `story:edit`. Story has to be enabled for
+your organization, and test keys can't use it.
+
+```ts
+for await (const clip of zerogen.clips.list(projectId)) {
+  const { data: versions } = await zerogen.clips.versions(clip.id);
+  const ready = versions.find((version) => version.state === "ready");
+  if (ready?.assetId) console.log(clip.name, "is at version", ready.number);
+}
+
+await zerogen.clips.attachVersion(clipId, { assetId: upload.inputAssetId });
+```
+
+Attaching an asset doesn't pick it to play anywhere. An asset already among
+the clip's versions returns that version.
+
 ## Buckets
 
 `bucketConnections` works with the Google Cloud Storage, Amazon S3 and
@@ -405,7 +426,7 @@ const shots = connections.find((connection) => connection.canImport);
 if (shots) {
   const { data: entries } = await zerogen.bucketConnections.files(shots.id, { path: "SH010/" });
   const paths = entries
-    .filter((entry) => entry.type === "file" && entry.cannotImport === null)
+    .filter((entry) => entry.kind === "file" && entry.cannotImport === null)
     .map((entry) => entry.path)
     .slice(0, 10);
 
@@ -417,8 +438,8 @@ if (shots) {
 An import copies up to 10 files and reports each path's `status`: `imported`,
 `exists` when the project already holds those bytes, `failed`, or
 `not_started` when the request ran out of time, so send those paths again.
-`exportAsset(connectionId, { assetId, folder })` writes one asset into a
-folder of the bucket. It never overwrites or deletes: a file already at that
+`exportAsset(bucketConnectionId, { assetId, destinationPath })` writes one
+asset into a folder of the bucket. It never overwrites or deletes: a file already at that
 path comes back as `exists`. Neither costs anything in ZeroGen, but reading
 or writing a bucket can cost its owner a transfer or retrieval fee.
 
@@ -570,11 +591,11 @@ nothing, and it reaches only its organization's API sandbox. Its runs can
 rehearse failures with the `test` field. It can't transform assets or use
 attachments. For details, see [Test keys](https://docs.zerogen.com/test-keys).
 
-## Upgrading from 0.3.0
+## Upgrading from 0.5.0
 
-0.4.0 follows the reshaped `/v1`, and breaks code written for 0.3.0. For each
-breaking change and what replaces it, see the
-[changelog](https://github.com/zerogeneration/zerogen-typescript/blob/main/CHANGELOG.md#040).
+0.6.0 follows the API's one name for each idea, and breaks code written for
+0.5.0. For each renamed field and method, see the
+[changelog](https://github.com/zerogeneration/zerogen-typescript/blob/main/CHANGELOG.md#060).
 
 ## License
 

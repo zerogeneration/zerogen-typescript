@@ -131,9 +131,9 @@ export interface paths {
     put?: never;
     /**
      * Create a run
-     * @description Validates, prices, reserves and starts one run in a single call. Send `Prefer: wait=N` to hold the response until it ends. Nothing is charged unless every check passes. To upscale a 480p Draft output to its final, send `upscaleDraft` with the draft's model ID. `labelIds` apply to each output as it lands, in the same write, and need the `library:organize` scope as well.
+     * @description Validates, prices, reserves and starts one run in a single call. It needs `runs:read` as well as `runs:create`, because it returns the run. Send `Prefer: wait=N` to hold the response until it ends. Nothing is charged unless every check passes. To upscale a 480p Draft output to its final, send `upscaleDraft` with the draft's model ID. `labelIds` apply to each output as it lands, in the same write, and need the `library:organize` scope as well.
      *
-     *     Needs the `runs:create` scope.
+     *     Needs the `runs:create` and `runs:read` scopes.
      */
     post: operations["createRun"];
     delete?: never;
@@ -142,7 +142,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/runs/{id}": {
+  "/runs/{runId}": {
     parameters: {
       query?: never;
       header?: never;
@@ -164,7 +164,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/runs/{id}/cancel": {
+  "/runs/{runId}/cancel": {
     parameters: {
       query?: never;
       header?: never;
@@ -186,7 +186,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/runs/{id}/outputs/{assetId}/download": {
+  "/runs/{runId}/outputs/{assetId}/download": {
     parameters: {
       query?: never;
       header?: never;
@@ -230,7 +230,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/uploads/{id}": {
+  "/uploads/{uploadId}": {
     parameters: {
       query?: never;
       header?: never;
@@ -252,7 +252,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/uploads/{id}/complete": {
+  "/uploads/{uploadId}/complete": {
     parameters: {
       query?: never;
       header?: never;
@@ -358,7 +358,7 @@ export interface paths {
     post?: never;
     /**
      * Delete an asset
-     * @description Moves an asset to Recently deleted, where it leaves search, its folders and run inputs until restored; reading it returns 404. Restoring puts it back in its folders. Deleting it again returns the same deletion. Requires the explicitly granted library:delete scope; test keys can't delete assets. Takes no body.
+     * @description Moves an asset to Recently deleted, where it leaves search, its folders and run inputs until restored; reading it returns 404, and searching with deleted=true lists it. Restoring puts it back in its folders. Deleting it again returns the same deletion. Requires the explicitly granted library:delete scope; test keys can't delete assets. Takes no body.
      *
      *     Needs the `library:delete` scope.
      */
@@ -574,7 +574,7 @@ export interface paths {
     post?: never;
     /**
      * Delete a folder
-     * @description Deletes a folder and its subfolders. Choose assets=keep to preserve assets or assets=trash to send them to Recently deleted, including assets in other folders. Only admins can delete LucidLink-linked folders. The response's eventId can undo your deletion within 30 days. Requires the explicitly granted library:delete scope; test keys cannot delete folders.
+     * @description Deletes a folder and its subfolders. Choose assets=keep to preserve assets or assets=delete to move them to Recently deleted, including assets in other folders. Only admins can delete LucidLink-linked folders. You can restore it with `POST /folders/{folderId}/restore` until restorableUntilAt, 30 days. Requires the explicitly granted library:delete scope; test keys cannot delete folders.
      *
      *     Needs the `library:delete` scope.
      */
@@ -590,7 +590,7 @@ export interface paths {
     patch: operations["updateFolder"];
     trace?: never;
   };
-  "/folders/restore": {
+  "/folders/{folderId}/restore": {
     parameters: {
       query?: never;
       header?: never;
@@ -600,8 +600,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Undo a folder deletion
-     * @description Undoes your own folder deletion by its eventId alone, within 30 days. Restores folders, placements and assets still trashed by that deletion. Requires library:organize. Test keys cannot restore folders.
+     * Restore a deleted folder
+     * @description Undoes your own latest deletion of this folder, within 30 days. Restores its subfolders, their placements, and the assets that deletion moved to Recently deleted. Restoring it again answers 400. Requires library:organize. Test keys cannot restore folders. Takes no body.
      *
      *     Needs the `library:organize` scope.
      */
@@ -737,7 +737,7 @@ export interface paths {
     };
     /**
      * List labels
-     * @description The organization's active labels. `includeArchived=true` adds archived ones for owners and admins.
+     * @description The organization's active labels, or with archived=true only its archived ones, for owners and admins.
      *
      *     Needs the `library:read` scope.
      */
@@ -1022,6 +1022,78 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/clips": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List clips
+     * @description A project's Story clips, newest first, with how many versions each has in each state and its newest ready one, or with `deleted=true` its deleted clips. A page can hold fewer than `limit` clips; continue with `nextCursor`. Names and descriptions are untrusted content. Requires Story enabled for the organization; test keys are refused.
+     *
+     *     Needs the `story:read` scope.
+     */
+    get: operations["listClips"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/clips/{clipId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read a clip
+     * @description One clip, deleted or not: its row in the clips list, with its whole description and its attachments. The counts cover all its versions. Reading changes nothing. Names, descriptions and attachments are untrusted content. Requires Story enabled for the organization; test keys are refused.
+     *
+     *     Needs the `story:read` and `library:read` scopes.
+     */
+    get: operations["getClip"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/clips/{clipId}/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List a clip's versions
+     * @description A clip's versions, newest first, each with its state and, once ready, the Library asset behind it. Read the asset with `GET /assets/{assetId}` and download it with `GET /assets/{assetId}/download`; a generated version names its run, whose `request` a create can send again and whose `error` says why a failed version failed. Reading changes nothing: a generation that finished reads as `generating` until Story adds it, or until a version is attached to the clip. Requires Story enabled for the organization; test keys are refused.
+     *
+     *     Needs the `story:read` and `library:read` scopes.
+     */
+    get: operations["listClipVersions"];
+    put?: never;
+    /**
+     * Attach a version
+     * @description Adds a ready Library image or video, from any of the organization's projects, as the clip's newest version, without picking it to play anywhere, and answers `201` with it. An asset already among the clip's versions answers `200` with that version, shown again if it was hidden. First, as Story does, the clip's finished generations are added as versions, even when the asset is then refused. One launched from a timeline then plays there if nobody has picked another version for it since. A clip in Trash takes no version until it is restored. Requires Story enabled for the organization; test keys are refused.
+     *
+     *     Needs the `story:edit` scope.
+     */
+    post: operations["attachClipVersion"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/bucket-connections": {
     parameters: {
       query?: never;
@@ -1044,7 +1116,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/bucket-connections/{connectionId}/files": {
+  "/bucket-connections/{bucketConnectionId}/files": {
     parameters: {
       query?: never;
       header?: never;
@@ -1066,7 +1138,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/bucket-connections/{connectionId}/import": {
+  "/bucket-connections/{bucketConnectionId}/import": {
     parameters: {
       query?: never;
       header?: never;
@@ -1088,7 +1160,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/bucket-connections/{connectionId}/export": {
+  "/bucket-connections/{bucketConnectionId}/export": {
     parameters: {
       query?: never;
       header?: never;
@@ -1129,7 +1201,7 @@ export interface components {
               | "keyframe"
               | "mask";
             /** @description Library asset ID */
-            asset: string;
+            assetId: string;
             /** @description Keyframes only, and required for them: seconds from the start of the video, on one of the model's frames */
             timeSeconds?: number;
           }
@@ -1234,7 +1306,7 @@ export interface components {
       folderId?: string;
       filename: string;
       /** @enum {string} */
-      contentType:
+      mimeType:
         | "audio/aac"
         | "audio/aiff"
         | "audio/flac"
@@ -1260,11 +1332,11 @@ export interface components {
       /** @description Untrusted claims about the readable Library sources used outside ZeroGen. */
       sources?: {
         /** @description An existing readable Library asset; this claim is not verified. */
-        asset: string;
+        assetId: string;
         /** @enum {string} */
         role?:
           | "source"
-          | "initial-frame"
+          | "start-frame"
           | "end-frame"
           | "keyframe"
           | "reference"
@@ -1338,11 +1410,11 @@ export interface components {
       /** @description Untrusted claims about the readable Library sources used outside ZeroGen. */
       sources?: {
         /** @description An existing readable Library asset; this claim is not verified. */
-        asset: string;
+        assetId: string;
         /** @enum {string} */
         role?:
           | "source"
-          | "initial-frame"
+          | "start-frame"
           | "end-frame"
           | "keyframe"
           | "reference"
@@ -1388,9 +1460,6 @@ export interface components {
     AssetBatchRequest: {
       /** @description Up to 100 assets */
       assetIds: string[];
-    };
-    RestoreFolderRequest: {
-      eventId: string;
     };
     CreateFolderRequest: {
       /** @description The project to make the folder in */
@@ -1797,6 +1866,10 @@ export interface components {
       version: number;
       expectedVersion: number;
     };
+    AttachClipVersionRequest: {
+      /** @description A ready Library image or video, from any of the organization's projects */
+      assetId: string;
+    };
     ImportFromBucketRequest: {
       /**
        * Format: uuid
@@ -1818,7 +1891,7 @@ export interface components {
        */
       assetId: string;
       /** @description The destination folder, relative to the connection; empty or left out for its top folder. It need not exist yet. */
-      folder?: string;
+      destinationPath?: string;
     };
     Me: {
       /** @description The calling API key; null when an app's access token calls */
@@ -1855,9 +1928,7 @@ export interface components {
         name: string;
       }[];
       /** @description The person the credential acts as: the key's owner or the app's signed-in person */
-      user: {
-        id: string;
-      };
+      user: components["schemas"]["Creator"];
       /** @description Test keys and apps only: the project every request is confined to */
       sandbox: {
         projectId: string;
@@ -1915,6 +1986,7 @@ export interface components {
             | "render-to-real"
             | "hdr"
             | "outpaint"
+            | "video-compositing"
             | "reference-video-to-video"
             | "text-to-speech"
           )
@@ -1957,6 +2029,7 @@ export interface components {
             | "render-to-real"
             | "hdr"
             | "outpaint"
+            | "video-compositing"
             | "reference-video-to-video"
             | "text-to-speech"
           )
@@ -1985,7 +2058,7 @@ export interface components {
             )
           | (string & {});
         /** @description Library asset ID */
-        asset: string;
+        assetId: string;
         /** @description Keyframes only, and required for them: seconds from the start of the video, on one of the model's frames */
         timeSeconds?: number;
       }[];
@@ -2015,19 +2088,17 @@ export interface components {
           width: number | null;
           height: number | null;
           durationMs: number | null;
-          /** @description Where this transport's client reads the asset, such as an MCP resource */
-          resourceUri?: string;
-          /** @description The asset's previews, or null until they're made after the asset is ready, and for assets with none, such as audio */
+          /** @description The asset's previews, or null until they're made after the asset is ready, for assets with none, such as audio, and without library:read */
           preview: components["schemas"]["AssetPreview"] | null;
         } | null;
         error: components["schemas"]["Error"] | null;
-        /** @description What the provider ignored, such as an unused reference */
-        warnings?: {
+        /** @description What the provider ignored, such as an unused reference; [] for nothing */
+        warnings: {
           code: string;
           message: string;
         }[];
-        /** @description A 480p Draft output; upscaling it makes a final with the same seed, at a resolution the model's draft control lists */
-        draft?: {
+        /** @description For a 480p Draft output, when it can be upscaled to a final with the same seed; null for any other output */
+        draft: {
           /**
            * Format: date-time
            * @description When upscaling this output closes
@@ -2037,24 +2108,22 @@ export interface components {
           upscalable: boolean;
           /** @description The newest final's state, or null when none was requested */
           upscale: ("upscaling" | "upscaled") | (string & {}) | null;
-          /** @description That final's resolution, one the model's draft control lists */
-          finalResolution?: string;
-          /** @description The newest finished final's asset */
-          finalAssetId?: string;
-        };
+          finalResolution: string | null;
+          finalAssetId: string | null;
+        } | null;
       }[];
       error: components["schemas"]["Error"] | null;
       billing: {
         mode: ("platform" | "byok" | "test") | (string & {});
         /** @description held: an amount is reserved and nothing is charged yet; charged: chargedMicroUsd is the final charge; released: the hold ended with no charge; null: billing never admitted the run, so nothing was held or charged */
         state: ("held" | "charged" | "released") | (string & {}) | null;
-        /** @description While held, where the run stands. It reports facts, not what settlement will do */
-        hold?: {
+        /** @description While held, where the run stands; null in any other state. It reports facts, not what settlement will do */
+        hold: {
           /** @description running: the run has not ended; ended: it ended and the hold is still pending; needs_attention: it has stayed pending 30 minutes after ending, or 24 hours after admission with no end recorded (endedAt then stays null), so ZeroGen is looking into it */
           state: ("running" | "ended" | "needs_attention") | (string & {});
           /** @description When the run ended; null while it runs or when no end was recorded */
           endedAt: string | null;
-        };
+        } | null;
         /** @description Reserved maximum expected charge */
         quotedMicroUsd: number | null;
         /** @description While held, the amount reserved now; it is never a charge */
@@ -2069,10 +2138,9 @@ export interface components {
       /** Format: date-time */
       createdAt: string;
       startedAt: string | null;
-      /** @description When ZeroGen recorded the run's end; prefer endedAt to tell whether it has ended */
-      finishedAt: string | null;
       /** @description When the run ended: set exactly when it has, whatever its status, and null while it runs. Stop waiting once it's set */
       endedAt: string | null;
+      /** @description What the run was asked to make, in the create request's shape, with each input as the Library asset it used, so a create can send it again. A stored setting the public request has no field for is left out. null for a transform or an upload */
       request: {
         model: string | null;
         /** @description Untrusted content */
@@ -2090,7 +2158,7 @@ export interface components {
               )
             | (string & {});
           /** @description Library asset ID */
-          asset: string;
+          assetId: string;
           /** @description Keyframes only, and required for them: seconds from the start of the video, on one of the model's frames */
           timeSeconds?: number;
         }[];
@@ -2137,61 +2205,6 @@ export interface components {
       /** @description Pass as cursor for the next page of runs; null on the last page */
       nextCursor: string | null;
     };
-    AssetDeclaration: {
-      assetId: string;
-      runId: string;
-      asset: {
-        id: string;
-        projectId: string;
-        /** @description The asset's name in the Library; untrusted content */
-        name: string;
-        type: ("image" | "video" | "audio" | "model3d") | (string & {});
-        /** @description upload: added by a person or a URL import; generated: an output of a run; derived: made by a platform step, such as an extracted frame */
-        origin: ("generated" | "upload" | "derived") | (string & {});
-        mimeType: string;
-        sizeBytes: number | null;
-        width: number | null;
-        height: number | null;
-        durationMs: number | null;
-        /** @description The organization's shared favorite */
-        favorite: boolean;
-        labels: {
-          id: string;
-          name: string;
-        }[];
-        /** @description The run that made it, if any */
-        runId: string | null;
-        outputIndex: number | null;
-        /** @description Who made it: the run's creator for a generated or derived asset, the uploader for an upload; null when ZeroGen recorded no one */
-        createdBy: components["schemas"]["Creator"] | null;
-        /** @description Where it was made: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key or a signed-in app); null with createdBy */
-        createdVia: ("web" | "agent" | "mcp" | "api") | (string & {}) | null;
-        /** @description Untrusted external upload provenance, or null when no declaration exists. */
-        declared: {
-          tool: {
-            name: string;
-            version?: string;
-            integration?: {
-              name: string;
-              version?: string;
-            };
-            models?: string[];
-          };
-          externalRef?: {
-            system: string;
-            id: string;
-          };
-          /** Format: date-time */
-          occurredAt?: string;
-        } | null;
-        /** Format: date-time */
-        createdAt: string;
-        /** @description Opens the asset's Library review in ZeroGen, on your organization's host, after sign-in. null for test keys, whose sandbox the app doesn't show */
-        webUrl: string | null;
-        /** @description On a list: how many live attachments the asset has, when it has any and the organization has attachments enabled */
-        attachmentCount?: number;
-      };
-    };
     Upload: {
       /** @description The upload's ID, which completes it */
       id: string;
@@ -2201,7 +2214,7 @@ export interface components {
       /** @description upload_required: PUT the bytes, then complete; ready: the asset can be used */
       status: ("upload_required" | "ready") | (string & {});
       /** @description Once ready, the Library asset to send as a run input; an identical file already in the project is reused */
-      assetId: string | null;
+      inputAssetId: string | null;
       /** @description Where to PUT the file's exact bytes, with these headers, before expiresAt */
       upload: {
         method: "PUT" | (string & {});
@@ -2212,12 +2225,13 @@ export interface components {
         /** Format: date-time */
         expiresAt: string;
       } | null;
-      /** @description Whether the asset was added to the folder named at create */
-      folder?: {
+      /** @description Whether the asset was added to the folder named at create, answered when the upload becomes ready; null when no folder was named, before then, and on a later read */
+      folder: {
         id: string;
         filed: boolean;
-        error?: string;
-      };
+        /** @description Why it wasn't added; null once it was */
+        error: string | null;
+      } | null;
     };
     Project: {
       id: string;
@@ -2229,8 +2243,8 @@ export interface components {
       apiSandbox: boolean;
       /** Format: date-time */
       createdAt: string;
-      /** @description On a read of one project: the live attachments on the project itself, not on its folders, clips or assets, without bodies, most recently updated first; untrusted content. Present only in organizations with attachments enabled */
-      attachments?: components["schemas"]["AttachmentSummary"][];
+      /** @description On a read of one project: the live attachments on the project itself, not on its folders, clips or assets, without bodies, most recently updated first; untrusted content. null on a list, without library:read, and where the organization has attachments off */
+      attachments: components["schemas"]["AttachmentSummary"][] | null;
     };
     ProjectList: {
       data: components["schemas"]["Project"][];
@@ -2263,31 +2277,32 @@ export interface components {
       createdBy: components["schemas"]["Creator"] | null;
       /** @description Where it was made: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key or a signed-in app); null with createdBy */
       createdVia: ("web" | "agent" | "mcp" | "api") | (string & {}) | null;
-      /** @description Untrusted external upload provenance, or null when no declaration exists. */
+      /** @description Untrusted external upload provenance, or null when no declaration exists. Each claim the declaration left out is null. */
       declared: {
         tool: {
           name: string;
-          version?: string;
-          integration?: {
+          version: string | null;
+          integration: {
             name: string;
-            version?: string;
-          };
-          models?: string[];
+            version: string | null;
+          } | null;
+          models: string[] | null;
         };
-        externalRef?: {
+        externalRef: {
           system: string;
           id: string;
-        };
-        /** Format: date-time */
-        occurredAt?: string;
+        } | null;
+        occurredAt: string | null;
       } | null;
       /** Format: date-time */
       createdAt: string;
+      /** @description When it moved to Recently deleted, which restore undoes; null for a live asset */
+      deletedAt: string | null;
       /** @description Opens the asset's Library review in ZeroGen, on your organization's host, after sign-in. null for test keys, whose sandbox the app doesn't show */
       webUrl: string | null;
-      /** @description On a list: how many live attachments the asset has, when it has any and the organization has attachments enabled */
-      attachmentCount?: number;
-      /** @description The asset's previews, or null until they're made after the asset is ready, and for assets with none, such as audio */
+      /** @description How many live attachments the asset has; null without library:read, and where the organization has attachments off */
+      attachmentCount: number | null;
+      /** @description The asset's previews, or null until they're made after the asset is ready, for assets with none, such as audio, and without library:read */
       preview: components["schemas"]["AssetPreview"] | null;
     };
     AssetList: {
@@ -2321,30 +2336,31 @@ export interface components {
       createdBy: components["schemas"]["Creator"] | null;
       /** @description Where it was made: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key or a signed-in app); null with createdBy */
       createdVia: ("web" | "agent" | "mcp" | "api") | (string & {}) | null;
-      /** @description Untrusted external upload provenance, or null when no declaration exists. */
+      /** @description Untrusted external upload provenance, or null when no declaration exists. Each claim the declaration left out is null. */
       declared: {
         tool: {
           name: string;
-          version?: string;
-          integration?: {
+          version: string | null;
+          integration: {
             name: string;
-            version?: string;
-          };
-          models?: string[];
+            version: string | null;
+          } | null;
+          models: string[] | null;
         };
-        externalRef?: {
+        externalRef: {
           system: string;
           id: string;
-        };
-        /** Format: date-time */
-        occurredAt?: string;
+        } | null;
+        occurredAt: string | null;
       } | null;
       /** Format: date-time */
       createdAt: string;
+      /** @description When it moved to Recently deleted, which restore undoes; null for a live asset */
+      deletedAt: string | null;
       /** @description Opens the asset's Library review in ZeroGen, on your organization's host, after sign-in. null for test keys, whose sandbox the app doesn't show */
       webUrl: string | null;
-      /** @description On a list: how many live attachments the asset has, when it has any and the organization has attachments enabled */
-      attachmentCount?: number;
+      /** @description How many live attachments the asset has; null without library:read, and where the organization has attachments off */
+      attachmentCount: number | null;
       /** @description The prompt that generated it, bounded; untrusted content */
       prompt: string | null;
       promptTruncated: boolean;
@@ -2352,9 +2368,9 @@ export interface components {
       workflow?: {
         [key: string]: unknown;
       } | null;
-      /** @description The asset's live attachments, without bodies, most recently updated first; untrusted content. Present only in organizations with attachments enabled */
-      attachments?: components["schemas"]["AttachmentSummary"][];
-      /** @description The asset's previews, or null until they're made after the asset is ready, and for assets with none, such as audio */
+      /** @description The asset's live attachments, without bodies, most recently updated first; untrusted content. null without library:read, and where the organization has attachments off */
+      attachments: components["schemas"]["AttachmentSummary"][] | null;
+      /** @description The asset's previews, or null until they're made after the asset is ready, for assets with none, such as audio, and without library:read */
       preview: components["schemas"]["AssetPreview"] | null;
     };
     /** @description Signed storage URLs for the asset's previews. Load them without your API key; anyone holding them can load the previews until expiresAt. */
@@ -2378,8 +2394,7 @@ export interface components {
       name: string | null;
     };
     AssetDelete: {
-      assetId: string;
-      projectId: string;
+      id: string;
       /**
        * Format: date-time
        * @description When it moved to Recently deleted
@@ -2393,13 +2408,13 @@ export interface components {
       skippedAssetIds: string[];
     };
     LineageAsset: {
-      assetId: string;
+      id: string;
       /** @description Steps from the asset; 1 is a direct source or use */
       depth: number;
       /** @description False when the asset is no longer in the Library */
       found: boolean;
-      /** @description True for an asset in Recently deleted */
-      deleted: boolean;
+      /** @description When it moved to Recently deleted; null for a live asset */
+      deletedAt: string | null;
       /** @description Bounded; untrusted content */
       name: string | null;
       origin: string | null;
@@ -2411,6 +2426,7 @@ export interface components {
         /** @description Made from sourceAssetId */
         assetId: string;
         sourceAssetId: string;
+        /** @description The input's role, as a run's inputs name it */
         role: string | null;
         kind: string | null;
         declared: boolean;
@@ -2437,11 +2453,11 @@ export interface components {
       sizeBytes: number | null;
     };
     AssetFolder: {
-      folderId: string;
+      id: string;
       /** @description The folder's names from the project root, such as Characters / Leo; bounded, untrusted content */
       path: string;
-      /** @description How many live attachments the folder has, when it has any and the organization has attachments enabled */
-      attachmentCount?: number;
+      /** @description How many live attachments the folder has; null without library:read, and where the organization has attachments off */
+      attachmentCount: number | null;
     };
     AssetFolderList: {
       data: components["schemas"]["AssetFolder"][];
@@ -2456,24 +2472,20 @@ export interface components {
       name: string;
       /** Format: date-time */
       createdAt: string;
-      /** @description On a read of one folder: its live attachments, without bodies, most recently updated first; untrusted content. Present only in organizations with attachments enabled */
-      attachments?: components["schemas"]["AttachmentSummary"][];
-      /** @description On a list: how many live attachments the folder has, when it has any and the organization has attachments enabled */
-      attachmentCount?: number;
+      /** @description On a read of one folder: its live attachments, without bodies, most recently updated first; untrusted content. null on a list, without library:read, and where the organization has attachments off */
+      attachments: components["schemas"]["AttachmentSummary"][] | null;
+      /** @description How many live attachments the folder has; null without library:read, and where the organization has attachments off */
+      attachmentCount: number | null;
     };
     FolderDelete: {
-      folderId: string;
-      /** @description Use to undo this deletion */
-      eventId: string;
+      id: string;
+      /** Format: date-time */
+      deletedAt: string;
       /**
        * Format: date-time
-       * @description Undo is available to the deleting member until this time
+       * @description The deleting member can restore it with POST /folders/{folderId}/restore until this time
        */
-      undoUntil: string;
-    };
-    FolderRestore: {
-      rootId: string;
-      parentId: string | null;
+      restorableUntilAt: string;
     };
     FolderList: {
       data: components["schemas"]["Folder"][];
@@ -2514,19 +2526,17 @@ export interface components {
           width: number | null;
           height: number | null;
           durationMs: number | null;
-          /** @description Where this transport's client reads the asset, such as an MCP resource */
-          resourceUri?: string;
-          /** @description The asset's previews, or null until they're made after the asset is ready, and for assets with none, such as audio */
+          /** @description The asset's previews, or null until they're made after the asset is ready, for assets with none, such as audio, and without library:read */
           preview: components["schemas"]["AssetPreview"] | null;
         } | null;
         error: components["schemas"]["Error"] | null;
-        /** @description What the provider ignored, such as an unused reference */
-        warnings?: {
+        /** @description What the provider ignored, such as an unused reference; [] for nothing */
+        warnings: {
           code: string;
           message: string;
         }[];
-        /** @description A 480p Draft output; upscaling it makes a final with the same seed, at a resolution the model's draft control lists */
-        draft?: {
+        /** @description For a 480p Draft output, when it can be upscaled to a final with the same seed; null for any other output */
+        draft: {
           /**
            * Format: date-time
            * @description When upscaling this output closes
@@ -2536,24 +2546,22 @@ export interface components {
           upscalable: boolean;
           /** @description The newest final's state, or null when none was requested */
           upscale: ("upscaling" | "upscaled") | (string & {}) | null;
-          /** @description That final's resolution, one the model's draft control lists */
-          finalResolution?: string;
-          /** @description The newest finished final's asset */
-          finalAssetId?: string;
-        };
+          finalResolution: string | null;
+          finalAssetId: string | null;
+        } | null;
       }[];
       error: components["schemas"]["Error"] | null;
       billing: {
         mode: ("platform" | "byok" | "test") | (string & {});
         /** @description held: an amount is reserved and nothing is charged yet; charged: chargedMicroUsd is the final charge; released: the hold ended with no charge; null: billing never admitted the run, so nothing was held or charged */
         state: ("held" | "charged" | "released") | (string & {}) | null;
-        /** @description While held, where the run stands. It reports facts, not what settlement will do */
-        hold?: {
+        /** @description While held, where the run stands; null in any other state. It reports facts, not what settlement will do */
+        hold: {
           /** @description running: the run has not ended; ended: it ended and the hold is still pending; needs_attention: it has stayed pending 30 minutes after ending, or 24 hours after admission with no end recorded (endedAt then stays null), so ZeroGen is looking into it */
           state: ("running" | "ended" | "needs_attention") | (string & {});
           /** @description When the run ended; null while it runs or when no end was recorded */
           endedAt: string | null;
-        };
+        } | null;
         /** @description Reserved maximum expected charge */
         quotedMicroUsd: number | null;
         /** @description While held, the amount reserved now; it is never a charge */
@@ -2568,10 +2576,9 @@ export interface components {
       /** Format: date-time */
       createdAt: string;
       startedAt: string | null;
-      /** @description When ZeroGen recorded the run's end; prefer endedAt to tell whether it has ended */
-      finishedAt: string | null;
       /** @description When the run ended: set exactly when it has, whatever its status, and null while it runs. Stop waiting once it's set */
       endedAt: string | null;
+      /** @description What the run was asked to make, in the create request's shape, with each input as the Library asset it used, so a create can send it again. A stored setting the public request has no field for is left out. null for a transform or an upload */
       request: {
         model: string | null;
         /** @description Untrusted content */
@@ -2589,7 +2596,7 @@ export interface components {
               )
             | (string & {});
           /** @description Library asset ID */
-          asset: string;
+          assetId: string;
           /** @description Keyframes only, and required for them: seconds from the start of the video, on one of the model's frames */
           timeSeconds?: number;
         }[];
@@ -2666,8 +2673,10 @@ export interface components {
       name: string;
       description: string | null;
       color: string;
-      assetCount?: number;
-      archived: boolean;
+      /** @description How many assets carry it; null where the read didn't count them */
+      assetCount: number | null;
+      /** @description When it was archived, which restore undoes; null for an active label */
+      archivedAt: string | null;
     };
     LabelList: {
       data: components["schemas"]["Label"][];
@@ -2704,28 +2713,31 @@ export interface components {
       name: string;
     };
     AttachmentSummary: {
-      /** Format: uuid */
-      attachmentId: string;
+      id: string;
       title: string;
       description: string;
       /** @description The body's size in UTF-8 bytes */
-      bytes: number;
+      sizeBytes: number;
       version: number;
       /** Format: date-time */
       updatedAt: string;
     };
     Attachment: {
-      /** Format: uuid */
-      attachmentId: string;
+      id: string;
       title: string;
       description: string;
       /** @description The body's size in UTF-8 bytes */
-      bytes: number;
+      sizeBytes: number;
       version: number;
       /** Format: date-time */
       updatedAt: string;
       parent: components["schemas"]["AttachmentParent"];
-      updatedBy: string;
+      /** @description Who saved it */
+      updatedBy: components["schemas"]["Creator"];
+      /** @description Where it was saved: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key) */
+      updatedVia: ("web" | "agent" | "mcp" | "api") | (string & {});
+      /** @description The MCP client's name when updatedVia is mcp, or a registered app's when updatedVia is api, otherwise null; untrusted content */
+      updatedViaClient: string | null;
     };
     AttachmentList: {
       data: components["schemas"]["Attachment"][];
@@ -2733,57 +2745,138 @@ export interface components {
       nextCursor: string | null;
     };
     AttachmentDetail: {
+      id: string;
       title: string;
       description: string;
-      body: string;
-      parent: components["schemas"]["AttachmentParent"];
+      /** @description The body's size in UTF-8 bytes */
+      sizeBytes: number;
       version: number;
-      latestVersion: number;
       /** Format: date-time */
-      savedAt: string;
-      savedBy: string;
+      updatedAt: string;
+      parent: components["schemas"]["AttachmentParent"];
+      /** @description Who saved it */
+      updatedBy: components["schemas"]["Creator"];
+      /** @description Where it was saved: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key) */
+      updatedVia: ("web" | "agent" | "mcp" | "api") | (string & {});
+      /** @description The MCP client's name when updatedVia is mcp, or a registered app's when updatedVia is api, otherwise null; untrusted content */
+      updatedViaClient: string | null;
+      body: string;
+      latestVersion: number;
     };
     AttachmentVersion: {
       version: number;
       operation: ("created" | "revised" | "deleted" | "restored") | (string & {});
       restoredFrom: number | null;
       /** @description The body's size in UTF-8 bytes */
-      bytes: number;
-      /** Format: date-time */
-      savedAt: string;
-      savedBy: string;
+      sizeBytes: number;
+      /**
+       * Format: date-time
+       * @description When this version was saved
+       */
+      updatedAt: string;
+      /** @description Who saved it */
+      updatedBy: components["schemas"]["Creator"];
+      /** @description Where it was saved: web (the ZeroGen app), agent (ZeroGen's Agent), mcp (an MCP client) or api (an API key) */
+      updatedVia: ("web" | "agent" | "mcp" | "api") | (string & {});
+      /** @description The MCP client's name when updatedVia is mcp, or a registered app's when updatedVia is api, otherwise null; untrusted content */
+      updatedViaClient: string | null;
     };
-    AttachmentVersions: {
+    AttachmentVersionList: {
       data: components["schemas"]["AttachmentVersion"][];
       /** @description Pass as cursor for the next page of attachment versions; null on the last page */
       nextCursor: string | null;
     };
-    AttachmentCreate: {
-      /** Format: uuid */
-      projectId: string;
-      version: number;
-      /** Format: uuid */
-      attachmentId: string;
-      outcome: ("created" | "unchanged") | (string & {});
-    };
-    AttachmentRevise: {
-      /** Format: uuid */
-      projectId: string;
-      version: number;
-      outcome: ("revised" | "unchanged") | (string & {});
-    };
     AttachmentDelete: {
       /** Format: uuid */
-      projectId: string;
-      version: number;
-      outcome: ("deleted" | "unchanged") | (string & {});
+      id: string;
+      /** Format: date-time */
+      deletedAt: string;
     };
-    AttachmentRestore: {
-      /** Format: uuid */
+    Clip: {
+      id: string;
       projectId: string;
-      version: number;
-      restoredFrom: number;
-      outcome: ("restored" | "unchanged") | (string & {});
+      /** @description Untrusted content; null for an unnamed clip */
+      name: string | null;
+      /** @description Untrusted content: the first 500 characters of the clip's description */
+      description: string | null;
+      /** @description Whether the description continues past 500 */
+      descriptionTruncated: boolean;
+      /** @description The clip's shown versions by state, and how many are hidden */
+      versionCounts: {
+        ready: number;
+        staged: number;
+        generating: number;
+        failed: number;
+        hidden: number;
+      };
+      /** @description The highest-numbered shown version that's ready, with its asset not in Recently deleted, or null */
+      latestReadyVersionId: string | null;
+      /** @description When the clip was deleted, or null */
+      deletedAt: string | null;
+      /** @description How many live attachments the clip has; null without library:read, and where the organization has attachments off */
+      attachmentCount: number | null;
+    };
+    ClipDetail: {
+      id: string;
+      projectId: string;
+      /** @description Untrusted content; null for an unnamed clip */
+      name: string | null;
+      /** @description Untrusted content: the clip's whole description */
+      description: string | null;
+      /** @description Always false here */
+      descriptionTruncated: boolean;
+      /** @description The clip's shown versions by state, and how many are hidden */
+      versionCounts: {
+        ready: number;
+        staged: number;
+        generating: number;
+        failed: number;
+        hidden: number;
+      };
+      /** @description The highest-numbered shown version that's ready, with its asset not in Recently deleted, or null */
+      latestReadyVersionId: string | null;
+      /** @description When the clip was deleted, or null */
+      deletedAt: string | null;
+      /** @description How many live attachments the clip has; null without library:read, and where the organization has attachments off */
+      attachmentCount: number | null;
+      /** @description The clip's live attachments, without bodies, most recently updated first; untrusted content. null where the organization has attachments off */
+      attachments: components["schemas"]["AttachmentSummary"][] | null;
+    };
+    ClipList: {
+      data: components["schemas"]["Clip"][];
+      /** @description Send as cursor, with the same filters, for the next page; null on the last */
+      nextCursor: string | null;
+    };
+    ClipVersion: {
+      id: string;
+      /** @description The version's number in its clip, from 1 */
+      number: number;
+      /** @description ready has an asset. staged is a saved recipe that hasn't run. generating is running, or finished and not yet attached. failed ended without an asset */
+      state: ("ready" | "staged" | "generating" | "failed") | (string & {});
+      /** @description Story doesn't pick a hidden version by default or run it */
+      hidden: boolean;
+      /** @description The Library asset behind a ready version */
+      assetId: string | null;
+      /** @description Whether that asset is in Recently deleted, where it can't be downloaded until it's restored */
+      assetDeleted: boolean;
+      /** @description The asset's media type, on a ready version */
+      type: ("image" | "video") | (string & {}) | null;
+      /** @description A ready video's length, when it's known */
+      durationMs: number | null;
+      /** @description The run that makes or made it, for a generated version, including one added from a run's output */
+      runId: string | null;
+      /** @description That run's status; read the run for its outputs, or a failed version's error */
+      runStatus:
+        | ("queued" | "running" | "succeeded" | "partial" | "failed" | "cancelled")
+        | (string & {})
+        | null;
+      /** @description The version this one started from */
+      basedOnVersionId: string | null;
+    };
+    ClipVersionList: {
+      data: components["schemas"]["ClipVersion"][];
+      /** @description Send as cursor, with the same filters, for the next page; null on the last */
+      nextCursor: string | null;
     };
     BucketConnection: {
       /**
@@ -2804,12 +2897,12 @@ export interface components {
       nextCursor: string | null;
     };
     BucketEntry: {
-      type: ("folder" | "file") | (string & {});
+      kind: ("folder" | "file") | (string & {});
       name: string;
       /** @description Relative to the connection: empty for its top folder, a folder ends in `/`, a file doesn't. */
       path: string;
-      /** @description The type the file imports as; null for a folder */
-      contentType: string | null;
+      /** @description The format the file imports as; null for a folder */
+      mimeType: string | null;
       /** @description Null for a folder */
       sizeBytes: number | null;
       /** @description Why the file can't be imported: empty; large, over 200 MB for an image or 5 GB otherwise; or unreadable, stored compressed or under a key ZeroGen doesn't hold. Null when it can be, and for a folder. */
@@ -2858,15 +2951,18 @@ export interface components {
     Error: {
       code: string;
       message: string;
-      param?: string;
+      /** @description The request field at fault, or null */
+      param: string | null;
       retryable: boolean;
-      /** @description More facts about the error; each code says which it carries */
-      details?: {
-        /** @description The cause. Stable for rate_limited (request_limit, running_cap, platform_capacity, url_import_limit) and permission_denied (scope_required, role_required, not_creator, feature_not_enabled, early_access, test_key_sandbox, browser_request); for a run or output error, for diagnosis only */
-        reason?: string;
-      } & {
-        [key: string]: unknown;
-      };
+      /** @description More facts about the error, or null; each code says which it carries */
+      details:
+        | ({
+            /** @description The cause. Stable for rate_limited (request_limit, running_cap, platform_capacity, url_import_limit) and permission_denied (scope_required, role_required, not_creator, feature_not_enabled, early_access, test_key_sandbox, browser_request); for a run or output error, for diagnosis only */
+            reason?: string;
+          } & {
+            [key: string]: unknown;
+          })
+        | null;
     };
     ErrorResponse: {
       error: components["schemas"]["Error"];
@@ -2936,7 +3032,7 @@ export interface components {
         "application/json": components["schemas"]["ErrorResponse"];
       };
     };
-    /** @description idempotency_conflict: the Idempotency-Key was used for a different request. idempotency_in_progress: the first request with this key hasn't finished. invalid_state: the request can't go ahead as things stand, such as a run that needs a person's approval in ZeroGen, an upload that can't take a declaration, or a naming preset that changed since it was read. version_conflict: the attachment isn't at expectedVersion; details.currentVersion says which it is. */
+    /** @description idempotency_conflict: the Idempotency-Key was used for a different request. idempotency_in_progress: the first request with this key hasn't finished. invalid_state: the request can't go ahead as things stand, such as a run that needs a person's approval in ZeroGen, an upload that can't take a declaration, or a naming preset that changed since it was read. version_conflict: the resource isn't at the version the request expected; details.currentVersion says which it is. */
     Conflict: {
       headers: {
         "Request-Id": components["headers"]["Request-Id"];
@@ -3151,14 +3247,15 @@ export interface operations {
           | "render-to-real"
           | "hdr"
           | "outpaint"
+          | "video-compositing"
           | "reference-video-to-video"
           | "text-to-speech";
         /** @description Search model IDs and labels, including the maker and related operations */
         q?: string;
         /** @description Video models accepting at least these frame slots */
         frames?: "start" | "start-end";
-        /** @description Video models that can generate audio */
-        audio?: "true";
+        /** @description true: only video models that can generate audio; false: only video models that can't */
+        audio?: boolean;
         /** @description Models accepting reference media of this kind */
         referenceKind?: "image" | "video" | "audio";
         /** @description Models per page; default 20 */
@@ -3435,7 +3532,7 @@ export interface operations {
       };
       path: {
         /** @description The run's ID */
-        id: string;
+        runId: string;
       };
       cookie?: never;
     };
@@ -3493,7 +3590,7 @@ export interface operations {
       };
       path: {
         /** @description The run's ID */
-        id: string;
+        runId: string;
       };
       cookie?: never;
     };
@@ -3536,7 +3633,7 @@ export interface operations {
       };
       path: {
         /** @description The run's ID */
-        id: string;
+        runId: string;
         /** @description The output's asset ID, from `outputs[].asset.id` */
         assetId: string;
       };
@@ -3583,7 +3680,7 @@ export interface operations {
         /**
          * @example {
          *       "filename": "reference.png",
-         *       "contentType": "image/png",
+         *       "mimeType": "image/png",
          *       "sizeBytes": 482113
          *     }
          */
@@ -3641,7 +3738,7 @@ export interface operations {
       };
       path: {
         /** @description The upload's ID, as create returned it */
-        id: string;
+        uploadId: string;
       };
       cookie?: never;
     };
@@ -3680,7 +3777,7 @@ export interface operations {
       };
       path: {
         /** @description The upload's ID, as create returned it */
-        id: string;
+        uploadId: string;
       };
       cookie?: never;
     };
@@ -3794,8 +3891,8 @@ export interface operations {
         projectId?: string;
         /** @description Only assets directly in this folder, or `unfiled` for assets in no folder; with `q`, also its subfolders. Needs projectId */
         folderId?: string | "unfiled";
-        /** @description Only the organization's favorites */
-        favorite?: "true";
+        /** @description true: only the organization's favorites; false: only assets that aren't */
+        favorite?: boolean;
         /** @description Only assets with any of these active labels; repeat the parameter */
         labelId?: string[];
         /** @description Only assets any of these users made, by the ID in an asset's `createdBy` or `GET /v1/me`; repeat the parameter */
@@ -3808,7 +3905,9 @@ export interface operations {
         origin?: "generated" | "upload" | "derived";
         /** @description Only assets in any of these resolution tiers; repeat the parameter */
         resolution?: ("4k" | "1440p" | "1080p" | "720p" | "sd" | "2k" | "1k" | "0.5k")[];
-        /** @description Order by creation; default newest */
+        /** @description true: only assets in Recently deleted, which `POST /assets/{assetId}/restore` brings back; false or left out: only live assets */
+        deleted?: boolean;
+        /** @description Order by creation, or by deletion with deleted=true; default newest */
         sort?: "newest" | "oldest";
         /** @description Assets per page; default 20 */
         limit?: number;
@@ -4046,7 +4145,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The declared upload. */
+      /** @description The asset, with the declaration's run and claims. */
       200: {
         headers: {
           "Request-Id": components["headers"]["Request-Id"];
@@ -4057,7 +4156,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["AssetDeclaration"];
+          "application/json": components["schemas"]["Asset"];
         };
       };
       400: components["responses"]["BadRequest"];
@@ -4403,6 +4502,7 @@ export interface operations {
           "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
           "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
           "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          Location: components["headers"]["Location"];
           [name: string]: unknown;
         };
         content: {
@@ -4461,8 +4561,8 @@ export interface operations {
   deleteFolder: {
     parameters: {
       query: {
-        /** @description keep preserves the assets; trash sends them to Recently deleted, including assets in other folders. Use trash only when explicitly requested. */
-        assets: "keep" | "trash";
+        /** @description keep: the assets stay in the Library; delete: they move to Recently deleted */
+        assets: "keep" | "delete";
       };
       header?: {
         /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
@@ -4478,7 +4578,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description The deletion and its undo deadline. */
+      /** @description The deletion and its restore deadline. */
       200: {
         headers: {
           "Request-Id": components["headers"]["Request-Id"];
@@ -4565,16 +4665,15 @@ export interface operations {
         /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
         "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
       };
-      path?: never;
+      path: {
+        /** @description The folder's ID */
+        folderId: string;
+      };
       cookie?: never;
     };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["RestoreFolderRequest"];
-      };
-    };
+    requestBody?: never;
     responses: {
-      /** @description The restored root folder and its parent. */
+      /** @description The restored folder. */
       200: {
         headers: {
           "Request-Id": components["headers"]["Request-Id"];
@@ -4585,7 +4684,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FolderRestore"];
+          "application/json": components["schemas"]["Folder"];
         };
       };
       400: components["responses"]["BadRequest"];
@@ -4936,8 +5035,8 @@ export interface operations {
   listLabels: {
     parameters: {
       query?: {
-        /** @description Also list archived labels */
-        includeArchived?: "true" | "false";
+        /** @description true: only archived labels; false or left out: only active labels */
+        archived?: boolean;
         /** @description Labels per page; default 20 */
         limit?: number;
         /** @description nextCursor from the previous page, with the same filters */
@@ -5005,6 +5104,7 @@ export interface operations {
           "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
           "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
           "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          Location: components["headers"]["Location"];
           [name: string]: unknown;
         };
         content: {
@@ -5375,7 +5475,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description An identical live attachment already exists. */
+      /** @description An identical live attachment already exists, and this is it. */
       200: {
         headers: {
           "Request-Id": components["headers"]["Request-Id"];
@@ -5386,10 +5486,10 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["AttachmentCreate"];
+          "application/json": components["schemas"]["Attachment"];
         };
       };
-      /** @description The attachment was saved. */
+      /** @description The attachment, at the version saved. */
       201: {
         headers: {
           "Request-Id": components["headers"]["Request-Id"];
@@ -5397,10 +5497,11 @@ export interface operations {
           "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
           "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
           "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          Location: components["headers"]["Location"];
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["AttachmentCreate"];
+          "application/json": components["schemas"]["Attachment"];
         };
       };
       400: components["responses"]["BadRequest"];
@@ -5473,7 +5574,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description The deletion's version, or the unchanged current version. */
+      /** @description The deletion, or the deletion already made. */
       200: {
         headers: {
           "Request-Id": components["headers"]["Request-Id"];
@@ -5526,7 +5627,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The saved version, or the unchanged current version. */
+      /** @description The attachment at the version saved, or as it already was. */
       200: {
         headers: {
           "Request-Id": components["headers"]["Request-Id"];
@@ -5537,7 +5638,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["AttachmentRevise"];
+          "application/json": components["schemas"]["Attachment"];
         };
       };
       400: components["responses"]["BadRequest"];
@@ -5579,7 +5680,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The restored version and the historical version copied. */
+      /** @description The attachment at its new version; the version list names the version copied. */
       200: {
         headers: {
           "Request-Id": components["headers"]["Request-Id"];
@@ -5590,7 +5691,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["AttachmentRestore"];
+          "application/json": components["schemas"]["Attachment"];
         };
       };
       400: components["responses"]["BadRequest"];
@@ -5625,7 +5726,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description A page of saved revisions, without bodies. */
+      /** @description A page of saved versions, without bodies. */
       200: {
         headers: {
           "Request-Id": components["headers"]["Request-Id"];
@@ -5635,7 +5736,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["AttachmentVersions"];
+          "application/json": components["schemas"]["AttachmentVersionList"];
         };
       };
       400: components["responses"]["BadRequest"];
@@ -5726,6 +5827,194 @@ export interface operations {
       503: components["responses"]["ServiceUnavailable"];
     };
   };
+  listClips: {
+    parameters: {
+      query: {
+        /** @description The project whose clips to list */
+        projectId: string;
+        /** @description true lists only the deleted clips */
+        deleted?: boolean;
+        /** @description Clips per page; default 50 */
+        limit?: number;
+        /** @description nextCursor from the previous page, with the same filters */
+        cursor?: string;
+      };
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of clips. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClipList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  getClip: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
+      path: {
+        /** @description The Story clip's ID */
+        clipId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The clip. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClipDetail"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  listClipVersions: {
+    parameters: {
+      query?: {
+        /** @description Versions per page; default 50 */
+        limit?: number;
+        /** @description nextCursor from the previous page, with the same filters */
+        cursor?: string;
+      };
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
+      path: {
+        /** @description The Story clip's ID */
+        clipId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of versions. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClipVersionList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  attachClipVersion: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+        /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Story clip's ID */
+        clipId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "assetId": "3f6c2a1e-8b4d-4e2a-9c7f-1a2b3c4d5e6f"
+         *     }
+         */
+        "application/json": components["schemas"]["AttachClipVersionRequest"];
+      };
+    };
+    responses: {
+      /** @description The clip's version that already had the asset. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClipVersion"];
+        };
+      };
+      /** @description The version added for the asset. */
+      201: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClipVersion"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      413: components["responses"]["PayloadTooLarge"];
+      415: components["responses"]["UnsupportedMediaType"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
   listBucketConnections: {
     parameters: {
       query?: never;
@@ -5773,7 +6062,7 @@ export interface operations {
       };
       path: {
         /** @description The bucket connection's ID, from List bucket connections */
-        connectionId: string;
+        bucketConnectionId: string;
       };
       cookie?: never;
     };
@@ -5813,7 +6102,7 @@ export interface operations {
       };
       path: {
         /** @description The bucket connection's ID, from List bucket connections */
-        connectionId: string;
+        bucketConnectionId: string;
       };
       cookie?: never;
     };
@@ -5868,7 +6157,7 @@ export interface operations {
       };
       path: {
         /** @description The bucket connection's ID, from List bucket connections */
-        connectionId: string;
+        bucketConnectionId: string;
       };
       cookie?: never;
     };
