@@ -98,7 +98,8 @@ for (const output of run.outputs) {
 It resolves once storage starts sending the file, with the file's `filename`,
 `mimeType` and `sizeBytes`. Read the file from `response`: stream a large
 video from `response.body` instead of reading it whole. The file comes from a
-signed storage URL, and the library sends that request without your API key.
+signed storage URL, and the library sends that request without your API key
+or sign-in.
 
 `assets.download(assetId)` downloads any asset in the Library the same way,
 with the `library:read` scope. To hand a file to something else,
@@ -154,6 +155,46 @@ const run = await zerogen.runs.createAndWait({
 media type from the file, or from the filename's extension. For files up to
 64 MiB, it sends the file's SHA-256 digest, so a file the project already has
 is reused instead of uploaded again.
+
+### Large files and recovery
+
+A file larger than 64 MiB goes in parts of 64 MiB, `partConcurrency` at a
+time, 4 by default. Each part is read from the file as it's sent, so pass a
+file-backed `Blob`, such as one from `openAsBlob`, rather than the whole file
+in memory. Node.js holds each part in memory while it sends it, so memory peaks
+at about `partConcurrency` times 64 MiB. The parts go to signed storage URLs,
+without your API key or sign-in, and without the `organization` header.
+
+A part that fails with a connection or server error is sent again, up to
+`maxRetries` times. When storage refuses a part with `403`, or a part's URL is
+within 30 seconds of expiring, `upload` asks for a new target, which lists
+only the parts storage doesn't have yet. It gives up after 3 new targets in a
+row that store no part.
+
+Once the bytes are sent, `upload` completes the upload and waits while ZeroGen
+makes the asset; a 5 GiB file takes about two minutes. If the upload fails, it
+throws an `UploadFailedError`: its `code`, `message` and `reason` say why,
+and `upload` is the failed upload. Upload the file again.
+
+To finish an upload after your process stops, keep its ID from `onCreated`.
+Then, within 24 hours, pass the ID and the same file to `uploads.resume`,
+which sends only the parts that are missing:
+
+```ts
+const upload = await zerogen.uploads.upload(file, {
+  filename: "cut.mov",
+  onCreated: (created) => jobs.save(job.id, { uploadId: created.id }),
+});
+
+// After a restart:
+const resumed = await zerogen.uploads.resume(saved.uploadId, file);
+```
+
+`resume` doesn't declare anything: its `declarationRecorded` says whether
+the upload has a declaration. To run an upload's steps yourself, use
+`uploads.create`, `reissueTarget`, `complete` and `get`. `complete` and
+`get` take `wait`, up to 60 seconds, to hold the response while the upload
+processes.
 
 ## Declared provenance
 
