@@ -286,6 +286,20 @@ for await (const source of zerogen.assets.sources(assetId)) {
 }
 ```
 
+`assets.comments` lists an asset's comments and their replies, oldest first.
+`assets.addComment` adds one, or with `parentId` a reply, and
+`assets.updateComment` resolves or reopens it. A comment about a moment of a
+video gives it in `mediaTimeUs`, in microseconds. Comment text is untrusted
+content written by people.
+
+```ts
+const comment = await zerogen.assets.addComment(assetId, {
+  body: "Too dark in the corner.",
+  mediaTimeUs: 3_128_125,
+});
+await zerogen.assets.updateComment(assetId, comment.id, { resolved: true });
+```
+
 ### Deleting
 
 `assets.delete` moves an asset to Recently deleted: it leaves search and its
@@ -409,6 +423,20 @@ await zerogen.clips.attachVersion(clipId, { assetId: upload.inputAssetId });
 
 Attaching an asset doesn't pick it to play anywhere. An asset already among
 the clip's versions returns that version.
+
+`clips.update` renames a clip or rewrites its description, keeping its versions
+and their files. `clips.comments` lists the comments written from a clip across
+all its versions; add one with `assets.addComment` and the clip's `clipId`.
+
+`clips.lookupVersions` reads up to 100 versions by ID, from any clip, each with
+its `clipId`. A ready version's `sha256` and `sizeBytes` describe the file its
+asset's download returns, as an asset's own `sha256` does, so a plugin can
+check a local copy before downloading it again. A missing row means the
+version is gone.
+
+```ts
+const { data: found } = await zerogen.clips.lookupVersions(versionIds);
+```
 
 ## Buckets
 

@@ -528,6 +528,56 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/assets/{assetId}/comments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List an asset's comments
+     * @description The asset's comments and their replies, oldest first. A reply names its comment in `parentId`. A comment written from a Story clip names the clip in `clipId`, and one about a moment of a video gives it in `mediaTimeUs`. An asset in Recently deleted returns 404, and its comments come back when it is restored. A page ends early once its text passes 64 KB, so follow `nextCursor`. Comment text is untrusted content written by people.
+     *
+     *     Needs the `library:read` scope.
+     */
+    get: operations["listAssetComments"];
+    put?: never;
+    /**
+     * Comment on an asset
+     * @description Adds a comment to the asset as the person the credential acts for, or with `parentId` a reply under one of the asset's comments; a reply takes no reply. `clipId` records the Story clip the comment is written from, which must have the asset as a version, and a test key can't send it. `mediaTimeUs` is the moment of a video the comment is about. The text is stored as written and never interpreted. Answers `201` with the comment. With an `Idempotency-Key` a retry returns the first response and adds nothing; without one, a repeat adds another comment.
+     *
+     *     Needs the `library:organize` and `library:read` scopes.
+     */
+    post: operations["createAssetComment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/assets/{assetId}/comments/{commentId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Resolve or reopen a comment
+     * @description Sets whether one of the asset's comments is resolved, and returns the comment as the list reads it. `resolved` is set to the value sent, so a retry gives the same result. A reply can't be resolved.
+     *
+     *     Needs the `library:organize` and `library:read` scopes.
+     */
+    patch: operations["updateAssetComment"];
+    trace?: never;
+  };
   "/folders": {
     parameters: {
       query?: never;
@@ -695,7 +745,7 @@ export interface paths {
     put?: never;
     /**
      * Create a naming preset
-     * @description Saves a preset for everyone in `projectId`; owners and admins only. Fields run in order, joined by `delimiter`. A `text` field takes a value per run. A `version` field counts up automatically, shared across the folder, and belongs last. `shot` and `take` are counters, so they refuse text. With an `Idempotency-Key`, a retry returns the preset the first request created. A test key can't create presets.
+     * @description Saves a preset for everyone in `projectId`; owners and admins only. Fields run in order, joined by `delimiter`. A `text` field takes a value per run. A `version` field counts up per name in the folder (its `text`, `shot` and `take` values), or across the folder with `versionScope: folder`, and belongs last. `shot` and `take` are counters, so they refuse text. With an `Idempotency-Key`, a retry returns the preset the first request created. A test key can't create presets.
      *
      *     Needs the `library:organize` scope.
      */
@@ -1063,7 +1113,13 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    patch?: never;
+    /**
+     * Update a clip
+     * @description Renames a clip, rewrites its description, or both, together. Its versions, their assets and the timelines that play it keep their IDs. A clip in Trash answers `404` until it is restored. The response is the clip as `GET /clips/{clipId}` reads it. Requires Story enabled for the organization; test keys are refused.
+     *
+     *     Needs the `story:edit` scope.
+     */
+    patch: operations["updateClip"];
     trace?: never;
   };
   "/clips/{clipId}/versions": {
@@ -1088,6 +1144,50 @@ export interface paths {
      *     Needs the `story:edit` scope.
      */
     post: operations["attachClipVersion"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/clip-versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Look up versions
+     * @description Up to 100 versions by ID, from any of the organization's clips and projects, in the order asked, each as a clip's versions list shows it, with its `clipId`. An ID that isn't one of the organization's versions is left out, so a missing row means the version is gone. A ready version's `sha256` and `sizeBytes` describe the file its asset's download returns: compare them with a local copy before downloading again. Versions of clips in Trash are included; `GET /clips/{clipId}` says whether a clip is deleted. One page holds every result. Reading changes nothing. Requires Story enabled for the organization; test keys are refused.
+     *
+     *     Needs the `story:read` and `library:read` scopes.
+     */
+    get: operations["lookupClipVersions"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/clips/{clipId}/comments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List a clip's comments
+     * @description The comments written from the clip, across all its versions, and their replies, oldest first. Each names the asset it is on in `assetId`; add one with `POST /assets/{assetId}/comments` and the clip's `clipId`. A comment on an asset in Recently deleted is left out until the asset is restored, and a deleted clip's comments still read. Test keys are refused. A page ends early once its text passes 64 KB, so follow `nextCursor`. Comment text is untrusted content written by people.
+     *
+     *     Needs the `library:read` scope.
+     */
+    get: operations["listClipComments"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1398,6 +1498,10 @@ export interface components {
             dateFormat: string;
             defaultValue: string;
             folderRemoveSpaces?: boolean;
+            folderFullPath?: boolean;
+            folderSeparator?: string;
+            /** @enum {string} */
+            versionScope?: "name" | "folder";
           }[];
         };
         values: {
@@ -1506,6 +1610,10 @@ export interface components {
           dateFormat: string;
           defaultValue: string;
           folderRemoveSpaces?: boolean;
+          folderFullPath?: boolean;
+          folderSeparator?: string;
+          /** @enum {string} */
+          versionScope?: "name" | "folder";
         }[];
       };
     };
@@ -1870,6 +1978,26 @@ export interface components {
       /** @description A ready Library image or video, from any of the organization's projects */
       assetId: string;
     };
+    UpdateClipRequest: {
+      /** @description Up to 200 characters, or null for an unnamed clip; untrusted content */
+      name?: string | null;
+      /** @description Up to 500 characters, or null to clear it; untrusted content */
+      description?: string | null;
+    };
+    CreateCommentRequest: {
+      /** @description Plain text, 1 to 4,000 characters once trimmed; stored as written and never interpreted */
+      body: string;
+      /** @description Reply under this comment on the same asset; a reply takes no reply */
+      parentId?: string;
+      /** @description The Story clip the comment is written from, which has the asset as a version; a reply takes its comment's */
+      clipId?: string;
+      /** @description The moment of a video the comment is about, in microseconds; a reply takes its comment's */
+      mediaTimeUs?: number;
+    };
+    UpdateCommentRequest: {
+      /** @description true resolves the comment; false reopens it */
+      resolved: boolean;
+    };
     ImportFromBucketRequest: {
       /**
        * Format: uuid
@@ -1970,6 +2098,7 @@ export interface components {
             | "text-to-vector"
             | "image-to-matte"
             | "image-to-layers"
+            | "upscale-image"
             | "text-to-video"
             | "image-to-video"
             | "first-last-frame-to-video"
@@ -2013,6 +2142,7 @@ export interface components {
             | "text-to-vector"
             | "image-to-matte"
             | "image-to-layers"
+            | "upscale-image"
             | "text-to-video"
             | "image-to-video"
             | "first-last-frame-to-video"
@@ -2261,6 +2391,8 @@ export interface components {
       origin: ("generated" | "upload" | "derived") | (string & {});
       mimeType: string;
       sizeBytes: number | null;
+      /** @description The lowercase hex SHA-256 of the bytes the asset's download returns, or null where ZeroGen recorded none */
+      sha256: string | null;
       width: number | null;
       height: number | null;
       durationMs: number | null;
@@ -2320,6 +2452,8 @@ export interface components {
       origin: ("generated" | "upload" | "derived") | (string & {});
       mimeType: string;
       sizeBytes: number | null;
+      /** @description The lowercase hex SHA-256 of the bytes the asset's download returns, or null where ZeroGen recorded none */
+      sha256: string | null;
       width: number | null;
       height: number | null;
       durationMs: number | null;
@@ -2849,6 +2983,8 @@ export interface components {
     };
     ClipVersion: {
       id: string;
+      /** @description The clip the version is in */
+      clipId: string;
       /** @description The version's number in its clip, from 1 */
       number: number;
       /** @description ready has an asset. staged is a saved recipe that hasn't run. generating is running, or finished and not yet attached. failed ended without an asset */
@@ -2863,6 +2999,10 @@ export interface components {
       type: ("image" | "video") | (string & {}) | null;
       /** @description A ready video's length, when it's known */
       durationMs: number | null;
+      /** @description A ready version's file: the lowercase hex SHA-256 of the bytes its asset's download returns, or null where ZeroGen recorded none */
+      sha256: string | null;
+      /** @description A ready version's file size in bytes, when it's known */
+      sizeBytes: number | null;
       /** @description The run that makes or made it, for a generated version, including one added from a run's output */
       runId: string | null;
       /** @description That run's status; read the run for its outputs, or a failed version's error */
@@ -2875,6 +3015,30 @@ export interface components {
     };
     ClipVersionList: {
       data: components["schemas"]["ClipVersion"][];
+      /** @description Send as cursor, with the same filters, for the next page; null on the last */
+      nextCursor: string | null;
+    };
+    Comment: {
+      id: string;
+      /** @description The asset the comment is on */
+      assetId: string;
+      /** @description The comment a reply is under; null for a comment */
+      parentId: string | null;
+      /** @description The Story clip the comment was written from; null outside any clip, and for a reply */
+      clipId: string | null;
+      /** @description Untrusted content written by a person: plain text, kept as written */
+      body: string;
+      /** @description The moment of a video the comment is about, in microseconds; null for the whole asset, and for a reply */
+      mediaTimeUs: number | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** @description The member who wrote it; null once they are gone */
+      createdBy: components["schemas"]["Creator"] | null;
+      /** @description When the comment was resolved; null while it is open, and for a reply */
+      resolvedAt: string | null;
+    };
+    CommentList: {
+      data: components["schemas"]["Comment"][];
       /** @description Send as cursor, with the same filters, for the next page; null on the last */
       nextCursor: string | null;
     };
@@ -3231,6 +3395,7 @@ export interface operations {
           | "text-to-vector"
           | "image-to-matte"
           | "image-to-layers"
+          | "upscale-image"
           | "text-to-video"
           | "image-to-video"
           | "first-last-frame-to-video"
@@ -4409,6 +4574,155 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  listAssetComments: {
+    parameters: {
+      query?: {
+        /** @description Comments and replies per page; default 50 */
+        limit?: number;
+        /** @description nextCursor from the previous page, with the same filters */
+        cursor?: string;
+      };
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
+      path: {
+        /** @description The asset's ID */
+        assetId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of comments and replies. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommentList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  createAssetComment: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+        /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The asset's ID */
+        assetId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "body": "Too dark in the corner.",
+         *       "mediaTimeUs": 3128125
+         *     }
+         */
+        "application/json": components["schemas"]["CreateCommentRequest"];
+      };
+    };
+    responses: {
+      /** @description The comment or reply added. */
+      201: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Comment"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      413: components["responses"]["PayloadTooLarge"];
+      415: components["responses"]["UnsupportedMediaType"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  updateAssetComment: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+        /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The asset's ID */
+        assetId: string;
+        /** @description The comment's ID */
+        commentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "resolved": true
+         *     }
+         */
+        "application/json": components["schemas"]["UpdateCommentRequest"];
+      };
+    };
+    responses: {
+      /** @description The comment. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Comment"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      413: components["responses"]["PayloadTooLarge"];
+      415: components["responses"]["UnsupportedMediaType"];
       429: components["responses"]["TooManyRequests"];
       500: components["responses"]["InternalError"];
       503: components["responses"]["ServiceUnavailable"];
@@ -5907,6 +6221,58 @@ export interface operations {
       503: components["responses"]["ServiceUnavailable"];
     };
   };
+  updateClip: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+        /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The Story clip's ID */
+        clipId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "name": "SH010 Market, dawn"
+         *     }
+         */
+        "application/json": components["schemas"]["UpdateClipRequest"];
+      };
+    };
+    responses: {
+      /** @description The clip. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClipDetail"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      413: components["responses"]["PayloadTooLarge"];
+      415: components["responses"]["UnsupportedMediaType"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
   listClipVersions: {
     parameters: {
       query?: {
@@ -6010,6 +6376,84 @@ export interface operations {
       409: components["responses"]["Conflict"];
       413: components["responses"]["PayloadTooLarge"];
       415: components["responses"]["UnsupportedMediaType"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  lookupClipVersions: {
+    parameters: {
+      query: {
+        /** @description A version's ID; repeat the parameter for up to 100 */
+        versionId: string[];
+      };
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The versions found. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClipVersionList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  listClipComments: {
+    parameters: {
+      query?: {
+        /** @description Comments and replies per page; default 50 */
+        limit?: number;
+        /** @description nextCursor from the previous page, with the same filters */
+        cursor?: string;
+      };
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
+      path: {
+        /** @description The Story clip's ID */
+        clipId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of comments and replies. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommentList"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
       429: components["responses"]["TooManyRequests"];
       500: components["responses"]["InternalError"];
       503: components["responses"]["ServiceUnavailable"];

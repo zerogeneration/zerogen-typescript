@@ -6,7 +6,11 @@ import type {
   ClipDetail,
   ClipListQuery,
   ClipVersion,
+  ClipVersionList,
   ClipVersionListQuery,
+  Comment,
+  CommentListQuery,
+  UpdateClipRequest,
 } from "../types.js";
 
 /**
@@ -36,6 +40,50 @@ export class Clips {
   /** Reads a clip, deleted or not, with its whole description and its attachments. */
   get(clipId: string, options?: RequestOptions): Promise<ClipDetail> {
     return this.#client.request({ method: "GET", path: path(clipId) }, options);
+  }
+
+  /**
+   * Renames a clip, rewrites its description, or both, together; `null`
+   * clears either. Its versions, their assets and the timelines that play it
+   * keep their IDs. A clip in Trash reads as `not_found` until it is
+   * restored. Resolves with the clip as `get` reads it. It needs the
+   * `story:edit` scope.
+   */
+  update(clipId: string, body: UpdateClipRequest, options?: RequestOptions): Promise<ClipDetail> {
+    return this.#client.request({ method: "PATCH", path: path(clipId), body }, options);
+  }
+
+  /**
+   * Lists the comments written from a clip, across all its versions, and
+   * their replies, oldest first; each names the asset it is on in `assetId`.
+   * Add one with `assets.addComment` and the clip's `clipId`. Comment text is
+   * untrusted content. It needs the `library:read` scope.
+   */
+  comments(
+    clipId: string,
+    query: CommentListQuery = {},
+    options?: RequestOptions,
+  ): PagePromise<Comment> {
+    return this.#client.list({ method: "GET", path: `${path(clipId)}/comments`, query }, options);
+  }
+
+  /**
+   * Reads up to 100 versions by ID, from any of the organization's clips and
+   * projects, in the order asked, each with its `clipId`. An ID that isn't
+   * one of the organization's versions is left out, so a missing row means
+   * the version is gone. A ready version's `sha256` and `sizeBytes` describe
+   * the file its asset's download returns: compare them with a local copy
+   * before downloading it again. One page holds every result.
+   */
+  lookupVersions(
+    versionIds: string | readonly string[],
+    options?: RequestOptions,
+  ): Promise<ClipVersionList> {
+    const versionId = typeof versionIds === "string" ? [versionIds] : versionIds;
+    return this.#client.request(
+      { method: "GET", path: "/clip-versions", query: { versionId } },
+      options,
+    );
   }
 
   /**
