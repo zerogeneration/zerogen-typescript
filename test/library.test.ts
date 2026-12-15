@@ -255,6 +255,40 @@ describe("Library", () => {
         "/clips/c1/versions",
         { assetId: "a1" },
       ],
+      [
+        "PATCH /clips/c1",
+        (z) => z.clips.update("c1", { name: "SH010 Market, dawn", description: null }),
+        "/clips/c1",
+        { name: "SH010 Market, dawn", description: null },
+      ],
+      ["GET /clips/c1/comments", (z) => z.clips.comments("c1"), "/clips/c1/comments"],
+      [
+        "GET /clip-versions",
+        (z) => z.clips.lookupVersions(["v1", "v2"]),
+        "/clip-versions?versionId=v1&versionId=v2",
+      ],
+      [
+        "GET /clip-versions one",
+        (z) => z.clips.lookupVersions("v1"),
+        "/clip-versions?versionId=v1",
+      ],
+      [
+        "GET /assets/a1/comments",
+        (z) => z.assets.comments("a1", { limit: 5 }),
+        "/assets/a1/comments?limit=5",
+      ],
+      [
+        "POST /assets/a1/comments",
+        (z) => z.assets.addComment("a1", { body: "Too dark.", mediaTimeUs: 3128125 }),
+        "/assets/a1/comments",
+        { body: "Too dark.", mediaTimeUs: 3128125 },
+      ],
+      [
+        "PATCH /assets/a1/comments/c1",
+        (z) => z.assets.updateComment("a1", "c1", { resolved: true }),
+        "/assets/a1/comments/c1",
+        { resolved: true },
+      ],
     ];
     for (const [name, call, path, body] of cases) {
       const { fetch, calls } = fakeFetch(json({ data: [], nextCursor: null }));
@@ -382,6 +416,7 @@ const asset = (id: string, fields: Partial<Asset> = {}): Asset => ({
   origin: "generated",
   mimeType: "image/png",
   sizeBytes: 5,
+  sha256: null,
   width: 1024,
   height: 1024,
   durationMs: null,
@@ -609,6 +644,8 @@ describe("Library lists", () => {
       ["/assets/a1/sources?limit=1", (z) => z.assets.sources("a1", { limit: 1 })],
       ["/assets/a1/uses?limit=1", (z) => z.assets.uses("a1", { limit: 1 })],
       ["/assets/a1/folders?limit=1", (z) => z.assets.folders("a1", { limit: 1 })],
+      ["/assets/a1/comments?limit=1", (z) => z.assets.comments("a1", { limit: 1 })],
+      ["/clips/c1/comments?limit=1", (z) => z.clips.comments("c1", { limit: 1 })],
       ["/luts?limit=1", (z) => z.luts.list({ limit: 1 })],
       ["/folders?limit=1&projectId=p1", (z) => z.folders.list("p1", { limit: 1 })],
       ["/naming-presets?limit=1&projectId=p1", (z) => z.namingPresets.list("p1", { limit: 1 })],

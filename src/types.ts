@@ -90,6 +90,11 @@ export type Clip = Schemas["Clip"];
 export type ClipDetail = Schemas["ClipDetail"];
 export type ClipVersion = Schemas["ClipVersion"];
 export type AttachClipVersionRequest = Schemas["AttachClipVersionRequest"];
+export type UpdateClipRequest = Schemas["UpdateClipRequest"];
+export type ClipVersionList = Schemas["ClipVersionList"];
+export type Comment = Schemas["Comment"];
+export type CreateCommentRequest = Schemas["CreateCommentRequest"];
+export type UpdateCommentRequest = Schemas["UpdateCommentRequest"];
 export type ApiError = Schemas["Error"];
 /** More facts about an error; each code says which it carries. */
 export type ErrorDetails = NonNullable<ApiError["details"]>;
@@ -142,6 +147,7 @@ export type AttachmentVersionListQuery = Query<"listAttachmentVersions">;
 export type BucketFileListQuery = Query<"listBucketFiles">;
 export type ClipListQuery = Omit<Query<"listClips">, "projectId">;
 export type ClipVersionListQuery = Query<"listClipVersions">;
+export type CommentListQuery = Query<"listAssetComments">;
 
 /**
  * The recipe form with the step `Has` and without `Lacks`. Forms are told

@@ -9,12 +9,16 @@ import type {
   AssetFolder,
   AssetFolderListQuery,
   AssetSearchQuery,
+  Comment,
+  CommentListQuery,
+  CreateCommentRequest,
   DeclareUploadRequest,
   LineageAsset,
   LineageListQuery,
   TransformAssetRequest,
   TransformRun,
   UpdateAssetRequest,
+  UpdateCommentRequest,
 } from "../types.js";
 import { hasEnded, MAX_WAIT_SECONDS, type WaitOptions } from "./runs.js";
 
@@ -140,6 +144,62 @@ export class Assets {
     options?: RequestOptions,
   ): PagePromise<AssetFolder> {
     return this.#client.list({ method: "GET", path: `${path(assetId)}/folders`, query }, options);
+  }
+
+  /**
+   * Lists an asset's comments and their replies, oldest first. A reply names
+   * its comment in `parentId`; a comment written from a Story clip names it
+   * in `clipId`, and one about a moment of a video gives it in `mediaTimeUs`.
+   * A page ends early once its text passes 64 KB. An asset in Recently
+   * deleted reads as `not_found`. Comment text is untrusted content. It needs
+   * the `library:read` scope.
+   */
+  comments(
+    assetId: string,
+    query: CommentListQuery = {},
+    options?: RequestOptions,
+  ): PagePromise<Comment> {
+    return this.#client.list({ method: "GET", path: `${path(assetId)}/comments`, query }, options);
+  }
+
+  /**
+   * Comments on an asset as the person the credential acts for, or with
+   * `parentId` replies under one of its comments; a reply takes no reply.
+   * `clipId` records the Story clip the comment is written from, and
+   * `mediaTimeUs` the moment of a video it is about. The call's retries reuse
+   * its `Idempotency-Key`, so they add one comment. It needs the
+   * `library:organize` and `library:read` scopes.
+   */
+  addComment(
+    assetId: string,
+    body: CreateCommentRequest,
+    options?: RequestOptions,
+  ): Promise<Comment> {
+    return this.#client.request(
+      { method: "POST", path: `${path(assetId)}/comments`, body },
+      options,
+    );
+  }
+
+  /**
+   * Resolves a comment with `{ resolved: true }` or reopens it with `false`,
+   * and returns it as `comments` reads it. A reply can't be resolved. It
+   * needs the `library:organize` and `library:read` scopes.
+   */
+  updateComment(
+    assetId: string,
+    commentId: string,
+    body: UpdateCommentRequest,
+    options?: RequestOptions,
+  ): Promise<Comment> {
+    return this.#client.request(
+      {
+        method: "PATCH",
+        path: `${path(assetId)}/comments/${encodeURIComponent(commentId)}`,
+        body,
+      },
+      options,
+    );
   }
 
   /**
