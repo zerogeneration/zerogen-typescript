@@ -405,11 +405,12 @@ with `attachments.get`.
 
 ## Story clips
 
-`clips` reads a project's Story clips and their versions, and attaches a
-Library image or video as a clip's newest version. Reads need the
-`story:read` scope, and reading a clip or its versions also needs
-`library:read`; attaching needs `story:edit`. Story has to be enabled for
-your organization, and test keys can't use it.
+`clips` reads a project's Story clips and their versions, creates a clip from
+a Library image or video, and attaches one as a clip's newest version. Reads
+need the `story:read` scope, and reading a clip or its versions also needs
+`library:read`; creating and attaching need `story:edit`. Story has to be
+enabled for your organization, and a test key reaches only the API sandbox's
+sample clips.
 
 ```ts
 for await (const clip of zerogen.clips.list(projectId)) {
@@ -423,6 +424,23 @@ await zerogen.clips.attachVersion(clipId, { assetId: upload.inputAssetId });
 
 Attaching an asset doesn't pick it to play anywhere. An asset already among
 the clip's versions returns that version.
+
+`clips.create` makes a clip in a project whose version 1 holds a ready image
+or video from that project, so an editor plugin can start a clip from a
+Library asset it matched. It resolves with the clip and its `version`. Names
+needn't be unique, and a file another clip already holds can start a new one.
+Retries reuse the call's `Idempotency-Key`, so a retried create never makes a
+second clip; pass your own `idempotencyKey` to keep that across calls or
+processes.
+
+```ts
+const clip = await zerogen.clips.create({
+  projectId,
+  name: "SH010 Market, dawn",
+  assetId: upload.inputAssetId,
+});
+console.log(clip.id, "starts at version", clip.version.number);
+```
 
 `clips.update` renames a clip or rewrites its description, keeping its versions
 and their files. `clips.comments` lists the comments written from a clip across

@@ -5,6 +5,7 @@ import ZeroGen, {
   type AssetPreview,
   type AudioRecipe,
   type CreateNamingPresetRequest,
+  type CreatedClip,
   type Creator,
   type FolderDelete,
   type Folder,
@@ -256,6 +257,12 @@ describe("Library", () => {
         { assetId: "a1" },
       ],
       [
+        "POST /clips",
+        (z) => z.clips.create({ projectId: "p1", name: "SH010 Market, dawn", assetId: "a1" }),
+        "/clips",
+        { projectId: "p1", name: "SH010 Market, dawn", assetId: "a1" },
+      ],
+      [
         "PATCH /clips/c1",
         (z) => z.clips.update("c1", { name: "SH010 Market, dawn", description: null }),
         "/clips/c1",
@@ -328,6 +335,66 @@ describe("Library", () => {
     expect(calls[2]?.headers["idempotency-key"]).not.toBe(key);
     expect(calls[2]).toMatchObject({ method: "POST", url: `${BASE}/folders/f1/restore` });
     expect(calls[2]?.body).toBeUndefined();
+  });
+
+  it("creates a clip from an asset on one key across retries", async () => {
+    const created: CreatedClip = {
+      id: "c1",
+      projectId: "p1",
+      name: "SH010 Market, dawn",
+      description: null,
+      descriptionTruncated: false,
+      versionCounts: { ready: 1, staged: 0, generating: 0, failed: 0, hidden: 0 },
+      latestReadyVersionId: "v1",
+      deletedAt: null,
+      attachmentCount: 0,
+      attachments: [],
+      version: {
+        id: "v1",
+        clipId: "c1",
+        clipName: "SH010 Market, dawn",
+        number: 1,
+        state: "ready",
+        hidden: false,
+        assetId: "a1",
+        assetDeleted: false,
+        type: "video",
+        durationMs: 4_000,
+        sha256: null,
+        sizeBytes: 5,
+        runId: null,
+        runStatus: null,
+        basedOnVersionId: null,
+      },
+    };
+    const { fetch, calls } = fakeFetch(
+      apiError(503, "service_unavailable", { retryable: true, headers: { "Retry-After": "0" } }),
+      json(created, 201, { Location: "/v1/clips/c1" }),
+    );
+    const body = { projectId: "p1", name: "SH010 Market, dawn", assetId: "a1" };
+    expect(await client(fetch).clips.create(body)).toEqual(created);
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      expect(call).toMatchObject({ method: "POST", url: `${BASE}/clips` });
+      expect(JSON.parse(call.body as string)).toEqual(body);
+    }
+    const key = calls[0]?.headers["idempotency-key"];
+    expect(key).toMatch(/^[0-9a-f-]{36}$/u);
+    expect(calls[1]?.headers["idempotency-key"]).toBe(key);
+  });
+
+  it("sends a clip create's own key, and rejects a refused asset without retrying", async () => {
+    const { fetch, calls } = fakeFetch(apiError(400, "invalid_request", { param: "assetId" }));
+    const error = await client(fetch)
+      .clips.create(
+        { projectId: "p1", name: "SH010", assetId: "a1" },
+        { idempotencyKey: "plugin-sh010" },
+      )
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ZeroGenError);
+    expect(error).toMatchObject({ status: 400, code: "invalid_request", param: "assetId" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.headers["idempotency-key"]).toBe("plugin-sh010");
   });
 
   it("encodes IDs into the path", async () => {
