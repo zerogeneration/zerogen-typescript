@@ -277,7 +277,7 @@ describe("uploads", () => {
         201,
       ),
       new Response(null, { status: 200 }),
-      json({ id: "u1", status: "ready", inputAssetId: "a1", upload: null }),
+      json({ id: "u1", status: "completed", inputAssetId: "a1", upload: null }),
     );
     const upload = await client(fetch).uploads.upload(bytes, {
       filename: "shot.PNG",
@@ -285,6 +285,7 @@ describe("uploads", () => {
     });
     const assetId: string = upload.inputAssetId;
     expect(assetId).toBe("a1");
+    expect(upload.status).toBe("completed");
     expect(JSON.parse(calls[0]?.body as string)).toEqual({
       filename: "shot.PNG",
       mimeType: "image/png",
@@ -301,13 +302,14 @@ describe("uploads", () => {
     expect(calls[2]?.url).toBe("https://api.zerogen.com/v1/uploads/u1/complete");
   });
 
-  it("reuses an identical file the project already has", async () => {
+  it("reuses an identical file the project already has, from an API that still says ready", async () => {
     const { fetch, calls } = fakeFetch(
       json({ id: "u1", status: "ready", inputAssetId: "a0", upload: null }),
     );
     const file = new File([bytes], "clip.mov");
     const upload = await client(fetch).uploads.upload(file);
     expect(upload.inputAssetId).toBe("a0");
+    expect(upload.status).toBe("completed");
     expect(upload.declarationRecorded).toBe(false);
     expect(JSON.parse(calls[0]?.body as string)).toMatchObject({
       filename: "clip.mov",
@@ -350,7 +352,7 @@ describe("uploads", () => {
         id: "u1",
         projectId: "p1",
         runId,
-        status: "ready",
+        status: "completed",
         inputAssetId: assetId,
         upload: null,
       });

@@ -34,9 +34,9 @@ const MIME_TYPES: Record<string, MimeType> = {
 
 export type UploadSource = Blob | ArrayBuffer | Uint8Array;
 
-/** An upload whose Library asset is ready to use as a run input. */
-export type ReadyUpload = Upload & {
-  status: "ready";
+/** A completed upload, whose Library asset can be used as a run input. */
+export type CompletedUpload = Upload & {
+  status: "completed";
   inputAssetId: string;
   /**
    * Whether ZeroGen recorded the `declaration`. It's false without one, and
@@ -48,6 +48,11 @@ export type ReadyUpload = Upload & {
    */
   declarationRecorded: boolean;
 };
+/** @deprecated The API calls a finished upload `completed`: use `CompletedUpload`. */
+export type ReadyUpload = CompletedUpload;
+
+/** The API answered `ready` for a finished upload until it took the name `completed`. */
+const completed = (upload: Upload) => upload.status === "completed" || upload.status === "ready";
 
 export interface UploadFileOptions extends Omit<RequestOptions, "idempotencyKey"> {
   /** Defaults to the name of a `File`. */
@@ -82,12 +87,12 @@ export class Uploads {
   }
 
   /**
-   * Uploads a file into the Library and resolves when it's ready to use as a
-   * run input, with its `inputAssetId`. In Node.js, read a file with
+   * Uploads a file into the Library and resolves when it completes, with the
+   * `inputAssetId` to use as a run input. In Node.js, read a file with
    * `fs.openAsBlob(path)`. With a `declaration`, an identical file already in
    * the project is declared instead, if it can be: check `declarationRecorded`.
    */
-  async upload(file: UploadSource, options: UploadFileOptions = {}): Promise<ReadyUpload> {
+  async upload(file: UploadSource, options: UploadFileOptions = {}): Promise<CompletedUpload> {
     const {
       filename: name,
       mimeType: type,
@@ -118,7 +123,7 @@ export class Uploads {
       },
       rest,
     );
-    if (upload.status !== "ready") {
+    if (!completed(upload)) {
       if (!upload.upload) throw new Error(`Upload ${upload.id} has no target to send the file to.`);
       await this.#client.send(
         upload.upload.url,
@@ -127,9 +132,9 @@ export class Uploads {
       );
       upload = await this.complete(upload.id, rest);
     }
-    if (upload.status !== "ready" || upload.inputAssetId === null)
-      throw new Error(`Upload ${upload.id} isn't ready.`);
-    const ready = { ...upload, status: "ready" as const, inputAssetId: upload.inputAssetId };
+    if (!completed(upload) || upload.inputAssetId === null)
+      throw new Error(`Upload ${upload.id} didn't complete.`);
+    const ready = { ...upload, status: "completed" as const, inputAssetId: upload.inputAssetId };
     if (!declaration || ready.runId) return { ...ready, declarationRecorded: Boolean(declaration) };
     // No run means the project had an identical file, and the declaration went unrecorded.
     try {
