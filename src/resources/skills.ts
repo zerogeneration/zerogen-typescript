@@ -137,7 +137,7 @@ export class Skills {
     call: ApiCall,
     options: RequestOptions | undefined,
   ): Promise<SkillWrite<Saved>> {
-    const { status, body } = await this.#client.requestWithStatus<SavedSkill | SkillReviewRequest>(
+    const { status, body } = await this.#client.call<SavedSkill | SkillReviewRequest>(
       call,
       options,
     );
