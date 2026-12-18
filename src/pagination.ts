@@ -37,7 +37,8 @@ export class Page<Item> implements AsyncIterable<Item> {
 
 /**
  * A list request. Await it for the first page, or iterate it with
- * `for await` for every item on every page.
+ * `for await` for every item on every page. Like a promise, it also takes
+ * `catch` and `finally`.
  */
 export class PagePromise<Item> implements PromiseLike<Page<Item>>, AsyncIterable<Item> {
   readonly #load: () => Promise<Page<Item>>;
@@ -52,8 +53,22 @@ export class PagePromise<Item> implements PromiseLike<Page<Item>>, AsyncIterable
     onfulfilled?: ((page: Page<Item>) => Fulfilled | PromiseLike<Fulfilled>) | null,
     onrejected?: ((reason: unknown) => Rejected | PromiseLike<Rejected>) | null,
   ): Promise<Fulfilled | Rejected> {
+    return this.#start().then(onfulfilled, onrejected);
+  }
+
+  catch<Rejected = never>(
+    onrejected?: ((reason: unknown) => Rejected | PromiseLike<Rejected>) | null,
+  ): Promise<Page<Item> | Rejected> {
+    return this.#start().catch(onrejected);
+  }
+
+  finally(onfinally?: (() => void) | null): Promise<Page<Item>> {
+    return this.#start().finally(onfinally);
+  }
+
+  #start(): Promise<Page<Item>> {
     this.#first ??= this.#load();
-    return this.#first.then(onfulfilled, onrejected);
+    return this.#first;
   }
 
   async *[Symbol.asyncIterator](): AsyncIterator<Item> {
