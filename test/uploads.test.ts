@@ -114,6 +114,7 @@ describe("uploads.upload", () => {
       declarationRecorded: false,
     });
     expect(routes()).toEqual(["POST /uploads", `PUT ${STORAGE}/u1`, "POST /uploads/u1/complete"]);
+    expect(result.error).toBeNull();
     expect(calls[1]?.headers).toEqual({ "content-type": "image/png" });
     expect(await (calls[1]?.body as Blob | undefined)?.text()).toBe("0123456789");
     expect(calls[2]?.headers.prefer).toBe("wait=60");
@@ -285,10 +286,8 @@ describe("uploads.upload", () => {
       if (call.url.endsWith("/target")) return json(upload({ upload: parts([3], "b") }));
       if (isStorage(call)) return new Response(null);
       if (call.url.endsWith("/complete") && ++completes === 1)
-        return apiError(400, "validation_failed", {
-          param: "parts",
-          details: { missingParts: [3] },
-        });
+        // details.missingParts is the contract; the error's param isn't.
+        return apiError(400, "validation_failed", { details: { missingParts: [3] } });
       return completedUpload();
     });
     await client(fetch).uploads.upload(FILE, { filename: "cut.mov", partConcurrency: 1 });
@@ -594,13 +593,15 @@ describe("uploads.resume", () => {
     ]);
   });
 
-  it("waits for an upload that's processing, and reports its declaration", async () => {
-    let reads = 0;
-    const { fetch, calls } = router(() =>
-      ++reads === 1 ? json(upload({ status: "processing" })) : completedUpload({ runId: "r1" }),
+  it("completes an upload that's processing, restarting a stopped completion, and reports its declaration", async () => {
+    const { fetch, calls, routes } = router((call) =>
+      call.method === "GET"
+        ? json(upload({ status: "processing" }))
+        : completedUpload({ runId: "r1" }),
     );
     const result = await client(fetch).uploads.resume("u1", FILE);
     expect(result).toMatchObject({ inputAssetId: "a1", runId: "r1", declarationRecorded: true });
+    expect(routes()).toEqual(["GET /uploads/u1", "POST /uploads/u1/complete"]);
     expect(calls.map((call) => call.headers.prefer)).toEqual([undefined, "wait=60"]);
   });
 
