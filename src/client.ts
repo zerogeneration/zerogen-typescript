@@ -147,18 +147,14 @@ export class ZeroGen {
 
   /** @internal */
   async request<Result>(call: ApiCall, options: RequestOptions = {}): Promise<Result> {
-    return (await this.requestWithStatus<Result>(call, options)).body;
+    return (await this.call<Result>(call, options)).body;
   }
 
-  /**
-   * @internal Sends a request like `request`, and resolves with the
-   * response's status beside its body, for an operation whose successful
-   * statuses mean different things.
-   */
-  async requestWithStatus<Result>(
+  /** @internal Sends a request, and resolves with its body, HTTP status and headers. */
+  async call<Result>(
     call: ApiCall,
     options: RequestOptions = {},
-  ): Promise<{ status: number; body: Result }> {
+  ): Promise<{ body: Result; status: number; headers: Headers }> {
     const url = new URL(this.baseURL + call.path);
     for (const [name, value] of Object.entries(call.query ?? {}))
       for (const item of Array.isArray(value) ? value : [value])
@@ -173,7 +169,7 @@ export class ZeroGen {
     if (call.method !== "GET")
       headers["Idempotency-Key"] = options.idempotencyKey ?? crypto.randomUUID();
     if (call.wait !== undefined) headers.Prefer = `wait=${call.wait}`;
-    const body = call.body === undefined ? undefined : JSON.stringify(call.body);
+    const payload = call.body === undefined ? undefined : JSON.stringify(call.body);
     const timeout = (options.timeout ?? this.timeout) + (call.wait ?? 0) * 1000;
     let stale: string | undefined;
     for (;;) {
@@ -181,10 +177,15 @@ export class ZeroGen {
       try {
         const response = await this.send(
           url.toString(),
-          { method: call.method, headers: { ...headers, Authorization: `Bearer ${token}` }, body },
+          {
+            method: call.method,
+            headers: { ...headers, Authorization: `Bearer ${token}` },
+            body: payload,
+          },
           { ...options, timeout },
         );
-        return { status: response.status, body: (await response.json()) as Result };
+        const body = (await response.json()) as Result;
+        return { body, status: response.status, headers: response.headers };
       } catch (error) {
         // An access token that expired early or was revoked can be replaced by
         // a refresh, once; the retry keeps the Idempotency-Key.
