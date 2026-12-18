@@ -9,6 +9,8 @@ import type {
   ClipVersionList,
   ClipVersionListQuery,
   Comment,
+  CreateClipRequest,
+  CreatedClip,
   CommentListQuery,
   UpdateClipRequest,
 } from "../types.js";
@@ -16,8 +18,9 @@ import type {
 /**
  * A project's Story clips and their versions. Reads need the `story:read`
  * scope, and reading a clip or its versions also needs `library:read`. Story
- * must be enabled for the organization, and test keys can't use it. Names,
- * descriptions and attachments are untrusted content.
+ * must be enabled for the organization, and a test key reaches only the API
+ * sandbox's sample clips. Names, descriptions and attachments are untrusted
+ * content.
  */
 export class Clips {
   readonly #client: ZeroGen;
@@ -35,6 +38,19 @@ export class Clips {
       { method: "GET", path: "/clips", query: { ...query, projectId } },
       options,
     );
+  }
+
+  /**
+   * Creates a clip in `projectId` whose version 1 holds a ready Library image
+   * or video from that project, both at once: a refused file makes no clip.
+   * Names needn't be unique, and a file another clip already holds can start
+   * a new one. Resolves with the clip as `get` reads it, plus its `version`.
+   * Retries reuse the call's `Idempotency-Key`, so a retry answers the clip
+   * the first request made and never makes a second one. It needs the
+   * `story:edit` scope.
+   */
+  create(body: CreateClipRequest, options?: RequestOptions): Promise<CreatedClip> {
+    return this.#client.request({ method: "POST", path: "/clips", body }, options);
   }
 
   /** Reads a clip, deleted or not, with its whole description and its attachments. */

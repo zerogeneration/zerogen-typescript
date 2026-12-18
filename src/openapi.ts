@@ -545,7 +545,7 @@ export interface paths {
     put?: never;
     /**
      * Comment on an asset
-     * @description Adds a comment to the asset as the person the credential acts for, or with `parentId` a reply under one of the asset's comments; a reply takes no reply. `clipId` records the Story clip the comment is written from, which must have the asset as a version, and a test key can't send it. `mediaTimeUs` is the moment of a video the comment is about. The text is stored as written and never interpreted. Answers `201` with the comment. With an `Idempotency-Key` a retry returns the first response and adds nothing; without one, a repeat adds another comment.
+     * @description Adds a comment to the asset as the person the credential acts for, or with `parentId` a reply under one of the asset's comments; a reply takes no reply. `clipId` records the Story clip the comment is written from, which must have the asset as a version; a test key names only its sandbox's sample clips, with Story on. `mediaTimeUs` is the moment of a video the comment is about. The text is stored as written and never interpreted. Answers `201` with the comment. With an `Idempotency-Key` a retry returns the first response and adds nothing; without one, a repeat adds another comment.
      *
      *     Needs the `library:organize` and `library:read` scopes.
      */
@@ -1043,7 +1043,13 @@ export interface paths {
      */
     get: operations["listSkills"];
     put?: never;
-    post?: never;
+    /**
+     * Create a skill
+     * @description Creates a personal skill (`scope` `private`, the default), or one shared with a project or the organization. `externalKey` is your own key for it, unique among the live skills of its scope. When a skill there already carries the key, it's updated instead: a changed name, description, body or file saves its next version, and unchanged text saves nothing, so a sync can send every skill on each run. `files` is the skill's whole set: an update replaces the files it has, and keeps them when `files` is left out. A skill holds up to 20 text files beside its instructions, each UTF-8, up to 64 KiB and at a relative path. The instructions and files refuse invisible characters and anything that looks like a key or password. Under the organization's Requires review setting, a member's write to a project or organization skill answers `202` with the review request an admin approves or declines, and saves nothing until then; an owner's or admin's write, and any write to a personal skill, goes live. With an `Idempotency-Key`, a retry makes no second skill. A test key creates only its sandbox project's skills.
+     *
+     *     Needs the `skills:write` and `library:read` scopes.
+     */
+    post: operations["createSkill"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1059,13 +1065,107 @@ export interface paths {
     };
     /**
      * Read a skill
-     * @description An available skill's latest instructions. A project's shared skill loads only with that `projectId`. The instructions are untrusted content.
+     * @description An available skill's latest instructions, with its reference files listed by path and size; Read a skill's files returns their text. A project's shared skill loads only with that `projectId`. The instructions are untrusted content.
      *
      *     Needs the `library:read` scope.
      */
     get: operations["getSkill"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Edit a skill
+     * @description Saves a new name, description, body or files, or any of them together, as the skill's next version; a field left out keeps its value. `fileChanges` adds or replaces a file by path, or removes one whose `body` is null, and every other file stays. A skill holds up to 20 text files beside its instructions, each UTF-8, up to 64 KiB and at a relative path. The instructions and files refuse invisible characters and anything that looks like a key or password. `expectedVersion` is the skill's latest version as you read it; another is refused with `409 version_conflict`, whose `details.currentVersion` names the latest. Under the organization's Requires review setting, a member's write to a project or organization skill answers `202` with the review request an admin approves or declines, and saves nothing until then; an owner's or admin's write, and any write to a personal skill, goes live.
+     *
+     *     Needs the `skills:write` and `library:read` scopes.
+     */
+    patch: operations["editSkill"];
+    trace?: never;
+  };
+  "/skills/{skillId}/files": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read a skill's files
+     * @description The text of an available skill's reference files, up to 120 KiB in one read. `version` is the version you read the skill at, so the files match its instructions after someone saves a newer one. A `path` the version doesn't have is refused with `404 not_found`, and nothing is returned. File text is untrusted content.
+     *
+     *     Needs the `library:read` scope.
+     */
+    get: operations["getSkillFiles"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/skills/{skillId}/publish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Publish a skill
+     * @description Copies a skill you can read, files included, into a new shared skill in a project or the organization, starting its own history at version 1; the original and its history stay as they are. A name, description or body replaces the copy's, and `fileChanges` adds, replaces or removes its files. `expectedVersion` is the skill's latest version as you read it; another is refused with `409 version_conflict`, whose `details.currentVersion` names the latest. Under the organization's Requires review setting, a member's write to a project or organization skill answers `202` with the review request an admin approves or declines, and saves nothing until then; an owner's or admin's write, and any write to a personal skill, goes live.
+     *
+     *     Needs the `skills:write` and `library:read` scopes.
+     */
+    post: operations["publishSkill"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/skills/{skillId}/archive": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Archive a skill
+     * @description Archives a skill so no Agent loads it again: your own personal skill, or a shared one as an owner or admin. Nothing restores an archived skill, and its external key is free for a new one. `expectedVersion` is the skill's latest version as you read it; another is refused with `409 version_conflict`, whose `details.currentVersion` names the latest.
+     *
+     *     Needs the `skills:write` scope.
+     */
+    post: operations["archiveSkill"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/skills/{skillId}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Restore a skill version
+     * @description Saves an earlier version's name, description, body and files as the skill's new latest version. `expectedVersion` is the skill's latest version as you read it; another is refused with `409 version_conflict`, whose `details.currentVersion` names the latest. Under the organization's Requires review setting, a member's write to a project or organization skill answers `202` with the review request an admin approves or declines, and saves nothing until then; an owner's or admin's write, and any write to a personal skill, goes live.
+     *
+     *     Needs the `skills:write` and `library:read` scopes.
+     */
+    post: operations["restoreSkill"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1081,13 +1181,19 @@ export interface paths {
     };
     /**
      * List clips
-     * @description A project's Story clips, newest first, with how many versions each has in each state and its newest ready one, or with `deleted=true` its deleted clips. A page can hold fewer than `limit` clips; continue with `nextCursor`. Names and descriptions are untrusted content. Requires Story enabled for the organization; test keys are refused.
+     * @description A project's Story clips, newest first, with how many versions each has in each state and its newest ready one, or with `deleted=true` its deleted clips. A page can hold fewer than `limit` clips; continue with `nextCursor`. Names and descriptions are untrusted content. Requires Story enabled for the organization. A test key reaches only the API sandbox's sample clips.
      *
      *     Needs the `story:read` scope.
      */
     get: operations["listClips"];
     put?: never;
-    post?: never;
+    /**
+     * Create a clip
+     * @description Creates a clip in `projectId` whose version 1 holds a ready Library image or video from that project, both at once: a refused file makes no clip. Names needn't be unique, and a file another clip already holds can start a new one; to find the clips that hold a file first, use `GET /clip-versions?assetId=`. The response is the clip as `GET /clips/{clipId}` reads it, with its `version`. With an `Idempotency-Key`, a retry answers the clip and version the first request made, and never makes a second clip. Requires Story enabled for the organization. A test key reaches only the API sandbox's sample clips.
+     *
+     *     Needs the `story:edit` scope.
+     */
+    post: operations["createClip"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1103,7 +1209,7 @@ export interface paths {
     };
     /**
      * Read a clip
-     * @description One clip, deleted or not: its row in the clips list, with its whole description and its attachments. The counts cover all its versions. Reading changes nothing. Names, descriptions and attachments are untrusted content. Requires Story enabled for the organization; test keys are refused.
+     * @description One clip, deleted or not: its row in the clips list, with its whole description and its attachments. The counts cover all its versions. Reading changes nothing. Names, descriptions and attachments are untrusted content. Requires Story enabled for the organization. A test key reaches only the API sandbox's sample clips.
      *
      *     Needs the `story:read` and `library:read` scopes.
      */
@@ -1115,7 +1221,7 @@ export interface paths {
     head?: never;
     /**
      * Update a clip
-     * @description Renames a clip, rewrites its description, or both, together. Its versions, their assets and the timelines that play it keep their IDs. A clip in Trash answers `404` until it is restored. The response is the clip as `GET /clips/{clipId}` reads it. Requires Story enabled for the organization; test keys are refused.
+     * @description Renames a clip, rewrites its description, sets its status, or any of them, together. Its versions, their assets and the timelines that play it keep their IDs. Until a clip in Trash is restored, a change answers `404`, or `400` when it sets the status. A clip linked to a ShotGrid Shot takes its status from ShotGrid, so setting it answers `400` and changes nothing. The response is the clip as `GET /clips/{clipId}` reads it. Requires Story enabled for the organization. A test key reaches only the API sandbox's sample clips.
      *
      *     Needs the `story:edit` scope.
      */
@@ -1131,7 +1237,7 @@ export interface paths {
     };
     /**
      * List a clip's versions
-     * @description A clip's versions, newest first, each with its state and, once ready, the Library asset behind it. Read the asset with `GET /assets/{assetId}` and download it with `GET /assets/{assetId}/download`; a generated version names its run, whose `request` a create can send again and whose `error` says why a failed version failed. Reading changes nothing: a generation that finished reads as `generating` until Story adds it, or until a version is attached to the clip. Requires Story enabled for the organization; test keys are refused.
+     * @description A clip's versions, newest first, each with its state and, once ready, the Library asset behind it. Read the asset with `GET /assets/{assetId}` and download it with `GET /assets/{assetId}/download`; a generated version names its run, whose `request` a create can send again and whose `error` says why a failed version failed. Reading changes nothing: a generation that finished reads as `generating` until Story adds it, or until a version is attached to the clip. Requires Story enabled for the organization. A test key reaches only the API sandbox's sample clips.
      *
      *     Needs the `story:read` and `library:read` scopes.
      */
@@ -1139,7 +1245,7 @@ export interface paths {
     put?: never;
     /**
      * Attach a version
-     * @description Adds a ready Library image or video, from any of the organization's projects, as the clip's newest version, without picking it to play anywhere, and answers `201` with it. An asset already among the clip's versions answers `200` with that version, shown again if it was hidden. First, as Story does, the clip's finished generations are added as versions, even when the asset is then refused. One launched from a timeline then plays there if nobody has picked another version for it since. A clip in Trash takes no version until it is restored. Requires Story enabled for the organization; test keys are refused.
+     * @description Adds a ready Library image or video, from any of the organization's projects, as the clip's newest version, without picking it to play anywhere, and answers `201` with it. An asset already among the clip's versions answers `200` with that version, shown again if it was hidden. First, as Story does, the clip's finished generations are added as versions, even when the asset is then refused. One launched from a timeline then plays there if nobody has picked another version for it since. A clip in Trash takes no version until it is restored. Requires Story enabled for the organization. A test key reaches only the API sandbox's sample clips.
      *
      *     Needs the `story:edit` scope.
      */
@@ -1159,7 +1265,7 @@ export interface paths {
     };
     /**
      * Look up versions
-     * @description Up to 100 versions by ID, from any of the organization's clips and projects, in the order asked, each as a clip's versions list shows it, with its `clipId`. An ID that isn't one of the organization's versions is left out, so a missing row means the version is gone. A ready version's `sha256` and `sizeBytes` describe the file its asset's download returns: compare them with a local copy before downloading again. Versions of clips in Trash are included; `GET /clips/{clipId}` says whether a clip is deleted. One page holds every result. Reading changes nothing. Requires Story enabled for the organization; test keys are refused.
+     * @description Versions by ID, or the versions that hold given assets, from any of the organization's clips and projects or from `projectId` alone, each as a clip's versions list shows it, with its `clipId` and `assetId`. Send `versionId` or `assetId`, not both, up to 100 of either. By `versionId`, versions come in the order asked and one page holds them all. By `assetId`, they come oldest first, in pages of `limit`; group them by `assetId`, and an asset nothing holds has none. A version that isn't one of the organization's, was removed from its clip or is in a clip in Trash is left out, so a missing version is gone until someone restores it or its clip. A ready version's `sha256` and `sizeBytes` describe the file its asset's download returns: compare them with a local copy before downloading again. A `projectId` the caller can't reach answers `404`. Reading changes nothing. Requires Story enabled for the organization. A test key reaches only the API sandbox's sample clips.
      *
      *     Needs the `story:read` and `library:read` scopes.
      */
@@ -1181,7 +1287,7 @@ export interface paths {
     };
     /**
      * List a clip's comments
-     * @description The comments written from the clip, across all its versions, and their replies, oldest first. Each names the asset it is on in `assetId`; add one with `POST /assets/{assetId}/comments` and the clip's `clipId`. A comment on an asset in Recently deleted is left out until the asset is restored, and a deleted clip's comments still read. Test keys are refused. A page ends early once its text passes 64 KB, so follow `nextCursor`. Comment text is untrusted content written by people.
+     * @description The comments written from the clip, across all its versions, and their replies, oldest first. Each names the asset it is on in `assetId`; add one with `POST /assets/{assetId}/comments` and the clip's `clipId`. A comment on an asset in Recently deleted is left out until the asset is restored, and a deleted clip's comments still read. A test key reads only its sandbox's sample clips, with Story on. A page ends early once its text passes 64 KB, so follow `nextCursor`. Comment text is untrusted content written by people.
      *
      *     Needs the `library:read` scope.
      */
@@ -1945,6 +2051,72 @@ export interface components {
         | "#8b5cf6"
         | "#ec4899";
     };
+    CreateSkillRequest: {
+      /**
+       * @default private
+       * @enum {string}
+       */
+      scope: "private" | "project" | "organization";
+      /** @description The project, for scope project only. */
+      projectId?: string;
+      name: string;
+      description: string;
+      /** @description The instructions, as Markdown. */
+      body: string;
+      /** @description The skill's reference files, all of them. Updating a skill by externalKey replaces its files with these, and leaves them as they are when this is left out. */
+      files?: {
+        /** @description A relative path with forward slashes, such as references/style.md. */
+        path: string;
+        /** @description The file's UTF-8 text, at most 64 KiB, kept exactly as sent. */
+        body: string;
+      }[];
+      /** @description Your own key for this skill, unique among its scope's live skills. Creating with a key in use updates that skill. */
+      externalKey?: string;
+    };
+    EditSkillRequest: {
+      /** @description The skill's latest version as you read it; a newer one is a version_conflict. */
+      expectedVersion: number;
+      name?: string;
+      description?: string;
+      /** @description The instructions, as Markdown. */
+      body?: string;
+      /** @description Files to add, replace or remove by path; every other file stays as it is. */
+      fileChanges?: {
+        /** @description A relative path with forward slashes, such as references/style.md. */
+        path: string;
+        /** @description The file's UTF-8 text, at most 64 KiB, kept exactly as sent. null removes the file. */
+        body: string | null;
+      }[];
+    };
+    PublishSkillRequest: {
+      /** @description The skill's latest version as you read it; a newer one is a version_conflict. */
+      expectedVersion: number;
+      /** @enum {string} */
+      scope: "project" | "organization";
+      /** @description The project, for scope project only. */
+      projectId?: string;
+      name?: string;
+      description?: string;
+      /** @description The instructions, as Markdown. */
+      body?: string;
+      /** @description Files to add, replace or remove by path; every other file stays as it is. */
+      fileChanges?: {
+        /** @description A relative path with forward slashes, such as references/style.md. */
+        path: string;
+        /** @description The file's UTF-8 text, at most 64 KiB, kept exactly as sent. null removes the file. */
+        body: string | null;
+      }[];
+    };
+    ArchiveSkillRequest: {
+      /** @description The skill's latest version as you read it; a newer one is a version_conflict. */
+      expectedVersion: number;
+    };
+    RestoreSkillRequest: {
+      /** @description The skill's latest version as you read it; a newer one is a version_conflict. */
+      expectedVersion: number;
+      /** @description The earlier version to restore. */
+      version: number;
+    };
     CreateAttachmentRequest: {
       /** Format: uuid */
       projectId: string;
@@ -1983,6 +2155,19 @@ export interface components {
       name?: string | null;
       /** @description Up to 500 characters, or null to clear it; untrusted content */
       description?: string | null;
+      /**
+       * @description Where the work on the clip stands. A clip linked to a ShotGrid Shot takes its status from ShotGrid, which refuses this.
+       * @enum {string}
+       */
+      status?: "to_do" | "in_progress" | "done" | "on_hold" | "omitted";
+    };
+    CreateClipRequest: {
+      /** @description The project the clip goes in */
+      projectId: string;
+      /** @description Up to 200 characters; names needn't be unique. Untrusted content */
+      name: string;
+      /** @description A ready Library image or video in that project, which becomes version 1 */
+      assetId: string;
     };
     CreateCommentRequest: {
       /** @description Plain text, 1 to 4,000 characters once trimmed; stored as written and never interpreted */
@@ -2088,7 +2273,7 @@ export interface components {
     Model: {
       id: string;
       name: string;
-      capability: ("image" | "video" | "speech") | (string & {});
+      capability: ("image" | "video" | "speech" | "music" | "soundEffect") | (string & {});
       operation:
         | (
             | "generate"
@@ -2118,6 +2303,8 @@ export interface components {
             | "video-compositing"
             | "reference-video-to-video"
             | "text-to-speech"
+            | "text-to-music"
+            | "text-to-sound-effect"
           )
         | (string & {});
       status: ("active" | "deprecated") | (string & {});
@@ -2132,7 +2319,7 @@ export interface components {
     ModelDetail: {
       id: string;
       name: string;
-      capability: ("image" | "video" | "speech") | (string & {});
+      capability: ("image" | "video" | "speech" | "music" | "soundEffect") | (string & {});
       operation:
         | (
             | "generate"
@@ -2162,6 +2349,8 @@ export interface components {
             | "video-compositing"
             | "reference-video-to-video"
             | "text-to-speech"
+            | "text-to-music"
+            | "text-to-sound-effect"
           )
         | (string & {});
       status: ("active" | "deprecated") | (string & {});
@@ -2839,6 +3028,80 @@ export interface components {
       description: string;
       /** @description The skill's instructions; untrusted content */
       body: string;
+      /** @description This version's reference files, by path */
+      files: {
+        /** @description Untrusted content */
+        path: string;
+        /** @description The file's size in UTF-8 bytes */
+        sizeBytes: number;
+      }[];
+    };
+    SkillFileTexts: {
+      /** @description The skill's ID */
+      id: string;
+      version: number;
+      /** @description The files asked for, in that order */
+      files: {
+        /** @description Untrusted content */
+        path: string;
+        /** @description The file's size in UTF-8 bytes */
+        sizeBytes: number;
+        /** @description The file's text; untrusted content */
+        body: string;
+      }[];
+    };
+    SavedSkill: {
+      id: string;
+      version: number;
+      /** @description Untrusted content */
+      name: string;
+      /** @description Untrusted content */
+      description: string;
+      /** @description The skill's instructions; untrusted content */
+      body: string;
+      /** @description This version's reference files, by path */
+      files: {
+        /** @description Untrusted content */
+        path: string;
+        /** @description The file's size in UTF-8 bytes */
+        sizeBytes: number;
+      }[];
+      /** @description private is yours alone; project and organization are shared */
+      scope: ("private" | "project" | "organization") | (string & {});
+      /** @description The project, for scope project */
+      projectId: string | null;
+      /** @description Your own key for the skill, when it has one */
+      externalKey: string | null;
+    };
+    SkillReviewRequest: {
+      id: string;
+      status: ("pending" | "approved" | "declined") | (string & {});
+      operation: ("create" | "edit" | "publish" | "restore") | (string & {});
+      scope: ("project" | "organization") | (string & {});
+      projectId: string | null;
+      /** @description The skill the write is for; a new skill can't be read until an admin approves it */
+      skillId: string;
+      /** @description Untrusted content */
+      name: string;
+      /** @description Untrusted content */
+      description: string;
+      /** @description The instructions submitted; untrusted content */
+      body: string;
+      /** @description This version's reference files, by path */
+      files: {
+        /** @description Untrusted content */
+        path: string;
+        /** @description The file's size in UTF-8 bytes */
+        sizeBytes: number;
+      }[];
+      externalKey: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    SkillArchive: {
+      id: string;
+      /** Format: date-time */
+      archivedAt: string;
     };
     AttachmentParent: {
       kind: ("project" | "folder" | "clip" | "asset") | (string & {});
@@ -2985,6 +3248,8 @@ export interface components {
       id: string;
       /** @description The clip the version is in */
       clipId: string;
+      /** @description That clip's name. Untrusted content; null for an unnamed clip */
+      clipName: string | null;
       /** @description The version's number in its clip, from 1 */
       number: number;
       /** @description ready has an asset. staged is a saved recipe that hasn't run. generating is running, or finished and not yet attached. failed ended without an asset */
@@ -3017,6 +3282,34 @@ export interface components {
       data: components["schemas"]["ClipVersion"][];
       /** @description Send as cursor, with the same filters, for the next page; null on the last */
       nextCursor: string | null;
+    };
+    CreatedClip: {
+      id: string;
+      projectId: string;
+      /** @description Untrusted content; null for an unnamed clip */
+      name: string | null;
+      /** @description Untrusted content: the clip's whole description */
+      description: string | null;
+      /** @description Always false here */
+      descriptionTruncated: boolean;
+      /** @description The clip's shown versions by state, and how many are hidden */
+      versionCounts: {
+        ready: number;
+        staged: number;
+        generating: number;
+        failed: number;
+        hidden: number;
+      };
+      /** @description The highest-numbered shown version that's ready, with its asset not in Recently deleted, or null */
+      latestReadyVersionId: string | null;
+      /** @description When the clip was deleted, or null */
+      deletedAt: string | null;
+      /** @description How many live attachments the clip has; null without library:read, and where the organization has attachments off */
+      attachmentCount: number | null;
+      /** @description The clip's live attachments, without bodies, most recently updated first; untrusted content. null where the organization has attachments off */
+      attachments: components["schemas"]["AttachmentSummary"][] | null;
+      /** @description The clip's version 1, holding the asset */
+      version: components["schemas"]["ClipVersion"];
     };
     Comment: {
       id: string;
@@ -3385,7 +3678,7 @@ export interface operations {
   listModels: {
     parameters: {
       query?: {
-        capability?: "image" | "video" | "speech";
+        capability?: "image" | "video" | "speech" | "music" | "soundEffect";
         /** @description The model ID's operation segment */
         operation?:
           | "generate"
@@ -3414,7 +3707,9 @@ export interface operations {
           | "outpaint"
           | "video-compositing"
           | "reference-video-to-video"
-          | "text-to-speech";
+          | "text-to-speech"
+          | "text-to-music"
+          | "text-to-sound-effect";
         /** @description Search model IDs and labels, including the maker and related operations */
         q?: string;
         /** @description Video models accepting at least these frame slots */
@@ -6101,6 +6396,93 @@ export interface operations {
       503: components["responses"]["ServiceUnavailable"];
     };
   };
+  createSkill: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+        /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "name": "Delivery checklist",
+         *       "description": "What to check before a delivery.",
+         *       "body": "Confirm the frame rate and color space first. Read references/formats.md for each client's format.",
+         *       "files": [
+         *         {
+         *           "path": "references/formats.md",
+         *           "body": "Broadcast: ProRes 422 HQ, 25 fps."
+         *         }
+         *       ],
+         *       "externalKey": "guides/delivery-checklist.md"
+         *     }
+         */
+        "application/json": components["schemas"]["CreateSkillRequest"];
+      };
+    };
+    responses: {
+      /** @description The skill that already carried the key, at its new version or unchanged. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SavedSkill"];
+        };
+      };
+      /** @description The new skill. */
+      201: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          Location: components["headers"]["Location"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SavedSkill"];
+        };
+      };
+      /** @description The review request waiting for an admin; nothing is saved yet. */
+      202: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SkillReviewRequest"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      413: components["responses"]["PayloadTooLarge"];
+      415: components["responses"]["UnsupportedMediaType"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
   getSkill: {
     parameters: {
       query?: {
@@ -6136,6 +6518,304 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  editSkill: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+        /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The skill's ID */
+        skillId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "expectedVersion": 1,
+         *       "body": "Confirm the frame rate, color space and audio."
+         *     }
+         */
+        "application/json": components["schemas"]["EditSkillRequest"];
+      };
+    };
+    responses: {
+      /** @description The skill at its new version. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SavedSkill"];
+        };
+      };
+      /** @description The review request waiting for an admin; nothing is saved yet. */
+      202: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SkillReviewRequest"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      413: components["responses"]["PayloadTooLarge"];
+      415: components["responses"]["UnsupportedMediaType"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  getSkillFiles: {
+    parameters: {
+      query: {
+        /** @description The skill's version */
+        version: number;
+        /** @description A file's path, from the skill's `files`; repeat the parameter for up to 20 */
+        path: string[];
+        /** @description The project whose shared skill this is */
+        projectId?: string;
+      };
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
+      path: {
+        /** @description The skill's ID */
+        skillId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The files. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SkillFileTexts"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  publishSkill: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+        /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The skill's ID */
+        skillId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "expectedVersion": 2,
+         *       "scope": "organization"
+         *     }
+         */
+        "application/json": components["schemas"]["PublishSkillRequest"];
+      };
+    };
+    responses: {
+      /** @description The new shared skill. */
+      201: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          Location: components["headers"]["Location"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SavedSkill"];
+        };
+      };
+      /** @description The review request waiting for an admin; nothing is saved yet. */
+      202: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SkillReviewRequest"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      413: components["responses"]["PayloadTooLarge"];
+      415: components["responses"]["UnsupportedMediaType"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  archiveSkill: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+        /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The skill's ID */
+        skillId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "expectedVersion": 2
+         *     }
+         */
+        "application/json": components["schemas"]["ArchiveSkillRequest"];
+      };
+    };
+    responses: {
+      /** @description When the skill was archived. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SkillArchive"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      413: components["responses"]["PayloadTooLarge"];
+      415: components["responses"]["UnsupportedMediaType"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  restoreSkill: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+        /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /** @description The skill's ID */
+        skillId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "expectedVersion": 3,
+         *       "version": 1
+         *     }
+         */
+        "application/json": components["schemas"]["RestoreSkillRequest"];
+      };
+    };
+    responses: {
+      /** @description The skill at its new version. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SavedSkill"];
+        };
+      };
+      /** @description The review request waiting for an admin; nothing is saved yet. */
+      202: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SkillReviewRequest"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      413: components["responses"]["PayloadTooLarge"];
+      415: components["responses"]["UnsupportedMediaType"];
       429: components["responses"]["TooManyRequests"];
       500: components["responses"]["InternalError"];
       503: components["responses"]["ServiceUnavailable"];
@@ -6179,6 +6859,58 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  createClip: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+        /** @description Makes retries safe: a retry with the same key and body returns the first response for 24 hours instead of repeating the work. Reusing a key with a different body returns 409. */
+        "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "projectId": "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d",
+         *       "name": "SH010 Market, dawn",
+         *       "assetId": "3f6c2a1e-8b4d-4e2a-9c7f-1a2b3c4d5e6f"
+         *     }
+         */
+        "application/json": components["schemas"]["CreateClipRequest"];
+      };
+    };
+    responses: {
+      /** @description The new clip and its version 1. */
+      201: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          "Idempotent-Replayed": components["headers"]["Idempotent-Replayed"];
+          Location: components["headers"]["Location"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CreatedClip"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      413: components["responses"]["PayloadTooLarge"];
+      415: components["responses"]["UnsupportedMediaType"];
       429: components["responses"]["TooManyRequests"];
       500: components["responses"]["InternalError"];
       503: components["responses"]["ServiceUnavailable"];
@@ -6383,9 +7115,17 @@ export interface operations {
   };
   lookupClipVersions: {
     parameters: {
-      query: {
-        /** @description A version's ID; repeat the parameter for up to 100 */
-        versionId: string[];
+      query?: {
+        /** @description A version's ID; repeat the parameter for up to 100. Not with assetId */
+        versionId?: string[];
+        /** @description An asset's ID, to find the versions that hold it; repeat for up to 100 */
+        assetId?: string[];
+        /** @description Only versions in this project's clips */
+        projectId?: string;
+        /** @description Versions per page, with assetId only; default 100 */
+        limit?: number;
+        /** @description nextCursor from the previous page of an assetId lookup, with the same filters */
+        cursor?: string;
       };
       header?: {
         /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
@@ -6412,6 +7152,7 @@ export interface operations {
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
       429: components["responses"]["TooManyRequests"];
       500: components["responses"]["InternalError"];
       503: components["responses"]["ServiceUnavailable"];
