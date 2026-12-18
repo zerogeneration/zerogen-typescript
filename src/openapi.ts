@@ -2530,9 +2530,9 @@ export interface components {
       projectId: string;
       /** @description The declared upload's run, or null when none was created */
       runId: string | null;
-      /** @description upload_required: PUT the bytes, then complete; ready: the asset can be used */
-      status: ("upload_required" | "ready") | (string & {});
-      /** @description Once ready, the Library asset to send as a run input; an identical file already in the project is reused */
+      /** @description upload_required: PUT the bytes, then complete; completed: the asset can be used */
+      status: ("upload_required" | "completed") | (string & {});
+      /** @description Once completed, the Library asset to send as a run input; an identical file already in the project is reused */
       inputAssetId: string | null;
       /** @description Where to PUT the file's exact bytes, with these headers, before expiresAt */
       upload: {
@@ -2544,7 +2544,7 @@ export interface components {
         /** Format: date-time */
         expiresAt: string;
       } | null;
-      /** @description Whether the asset was added to the folder named at create, answered when the upload becomes ready; null when no folder was named, before then, and on a later read */
+      /** @description Whether the asset was added to the folder named at create, answered when the upload completes; null when no folder was named, before then, and on a later read */
       folder: {
         id: string;
         filed: boolean;
@@ -3710,7 +3710,7 @@ export interface operations {
           | "text-to-speech"
           | "text-to-music"
           | "text-to-sound-effect";
-        /** @description Search model IDs and labels, including the maker and related operations */
+        /** @description Search model IDs and names, including the maker and related operations */
         q?: string;
         /** @description Video models accepting at least these frame slots */
         frames?: "start" | "start-end";

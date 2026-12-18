@@ -134,7 +134,7 @@ until then. After `expiresAt`, read the page, asset or run again for new ones.
 ## Inputs
 
 Give a run an input by asset ID or by `https` URL. To upload a file, use
-`uploads.upload`, which resolves when the asset is ready:
+`uploads.upload`, which resolves when the upload completes:
 
 ```ts
 import { openAsBlob } from "node:fs";
