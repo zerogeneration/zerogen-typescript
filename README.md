@@ -103,7 +103,7 @@ signed storage URL, and the library sends that request without your API key.
 `assets.download(assetId)` downloads any asset in the Library the same way,
 with the `library:read` scope. To hand a file to something else,
 `runs.getOutputDownload` and `assets.getDownload` return the signed `url`
-itself. It works until `expiresAt`, 5 minutes later, and anyone holding it can
+itself. It works until `expiresAt`, 11 hours later, and anyone holding it can
 download the file, so keep it out of logs.
 
 ## Previews
@@ -128,7 +128,7 @@ images are made, and for assets with none, such as audio.
 
 The URLs are signed storage URLs, so load them without your API key: a
 browser can load one as an `<img>` element's `src`. They work until
-`expiresAt`, 5 minutes later, and anyone holding them can load the previews
+`expiresAt`, 11 hours later, and anyone holding them can load the previews
 until then. After `expiresAt`, read the page, asset or run again for new ones.
 
 ## Inputs

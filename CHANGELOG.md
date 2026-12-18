@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.8.0
+
+This release follows the API as of December 18. Two changes can break code
+written for 0.7.0: `clips.lookupVersions` resolves with a page, and a finished
+upload's `status` is `completed`.
+
+- `clips.create` makes a Story clip whose version 1 holds a ready Library
+  image or video from the same project. Its retries reuse one
+  `Idempotency-Key`, so they never make a second clip.
+- `clips.lookupVersions` also finds the versions that hold up to 100 assets:
+  pass `{ assetId, projectId, limit, cursor }`. It now resolves with a
+  `Page<ClipVersion>` for version IDs too: `data` and `nextCursor` read as
+  before, and iterating it follows `nextCursor`. Versions carry `clipName`.
+- `clips.update` sets a clip's work `status`.
+- Skills: `skills.create`, `edit`, `getFiles`, `publish`, `archive` and
+  `restore`. A write resolves with a `SkillWrite`: the saved `skill`, or with
+  `status: 202` the `review` an admin approves. `SkillDetail` carries `files`.
+- `uploads.upload` resolves with `status: "completed"`, the API's new name for
+  a finished upload. Its result type is `CompletedUpload`; `ReadyUpload` stays
+  as a deprecated alias.
+- Every list request takes `catch` and `finally`, as a promise does.
+- `models.list` takes the `music` and `soundEffect` capabilities, and models
+  carry the `text-to-music` and `text-to-sound-effect` operations.
+- A test key reaches the API sandbox's sample Story.
+- Signed download and preview URLs work for 11 hours instead of 5 minutes.
+
 ## 0.7.0
 
 - Comments: `assets.comments`, `assets.addComment` and `assets.updateComment`

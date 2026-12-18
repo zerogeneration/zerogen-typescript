@@ -106,7 +106,7 @@ export class Runs {
   /**
    * Reads a signed URL for one succeeded output's original file, by the run's
    * ID and the output's asset ID, with `runs:read` alone. The URL needs no API
-   * key and works until `expiresAt`, 5 minutes later. Anyone holding it can
+   * key and works until `expiresAt`, 11 hours later. Anyone holding it can
    * download the file, so keep it out of logs.
    */
   getOutputDownload(

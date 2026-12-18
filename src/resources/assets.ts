@@ -240,8 +240,8 @@ export class Assets {
 
   /**
    * Reads a signed URL for the asset's original file, with its filename, media
-   * type and size. The URL needs no API key and works until `expiresAt`, 5
-   * minutes later. Anyone holding it can download the file, so keep it out of
+   * type and size. The URL needs no API key and works until `expiresAt`, 11
+   * hours later. Anyone holding it can download the file, so keep it out of
    * logs. To fetch the file itself, call `download`.
    */
   getDownload(assetId: string, options?: RequestOptions): Promise<AssetDownload> {

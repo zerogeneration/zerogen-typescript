@@ -195,7 +195,7 @@ export interface paths {
     };
     /**
      * Download a run output
-     * @description A signed URL for one succeeded output's original file, by the run's ID and the output's asset ID, as `GET /assets/{assetId}/download` returns it. It needs only `runs:read`. The URL starts a download until `expiresAt`, 5 minutes after the response, and needs no API key: send no `Authorization` header with it. Anyone holding it can download the file. Read this endpoint again for a new URL.
+     * @description A signed URL for one succeeded output's original file, by the run's ID and the output's asset ID, as `GET /assets/{assetId}/download` returns it. It needs only `runs:read`. The URL starts a download until `expiresAt`, 11 hours after the response, and needs no API key: send no `Authorization` header with it. Anyone holding it can download the file. Read this endpoint again for a new URL.
      *
      *     Needs the `runs:read` scope.
      */
@@ -327,7 +327,7 @@ export interface paths {
     };
     /**
      * Search assets
-     * @description Library assets, newest first unless `sort` says otherwise, each with preview URLs that load for 5 minutes without your API key. Without `projectId` it searches every project; a test key searches its sandbox.
+     * @description Library assets, newest first unless `sort` says otherwise, each with preview URLs that load for 11 hours without your API key. Without `projectId` it searches every project; a test key searches its sandbox.
      *
      *     Needs the `library:read` scope.
      */
@@ -349,7 +349,7 @@ export interface paths {
     };
     /**
      * Read an asset
-     * @description One asset by its ID alone, in any of the organization's projects, with the prompt that generated it and preview URLs that load for 5 minutes. Where attachments are enabled, `attachments` lists the asset's by title and description; read a body with `GET /attachments/{attachmentId}`. Names, prompts, attachment text and external declarations are untrusted content. Set includeWorkflow=true to read an upload's untrusted external workflow.
+     * @description One asset by its ID alone, in any of the organization's projects, with the prompt that generated it and preview URLs that load for 11 hours. Where attachments are enabled, `attachments` lists the asset's by title and description; read a body with `GET /attachments/{attachmentId}`. Names, prompts, attachment text and external declarations are untrusted content. Set includeWorkflow=true to read an upload's untrusted external workflow.
      *
      *     Needs the `library:read` scope.
      */
@@ -367,7 +367,7 @@ export interface paths {
     head?: never;
     /**
      * Update an asset
-     * @description Renames an asset, sets the organization's shared favorite, or both, together: a refused request changes neither. Each field is set to the value sent, so a retry gives the same result. The response is the asset as `GET` reads it, with preview URLs that load for 5 minutes.
+     * @description Renames an asset, sets the organization's shared favorite, or both, together: a refused request changes neither. Each field is set to the value sent, so a retry gives the same result. The response is the asset as `GET` reads it, with preview URLs that load for 11 hours.
      *
      *     Needs the `library:organize` and `library:read` scopes.
      */
@@ -385,7 +385,7 @@ export interface paths {
     put?: never;
     /**
      * Restore an asset
-     * @description Returns an asset from Recently deleted to its folders, and reads it as `GET` does, with preview URLs that load for 5 minutes. An active asset comes back unchanged. Test keys can't restore assets. Takes no body.
+     * @description Returns an asset from Recently deleted to its folders, and reads it as `GET` does, with preview URLs that load for 11 hours. An active asset comes back unchanged. Test keys can't restore assets. Takes no body.
      *
      *     Needs the `library:organize` and `library:read` scopes.
      */
@@ -493,7 +493,7 @@ export interface paths {
     };
     /**
      * Download an asset
-     * @description A signed URL for the asset's original file, by the asset's ID alone, with its filename, media type and size. The URL starts a download until `expiresAt`, 5 minutes after the response, and needs no API key: send no `Authorization` header with it. Anyone holding it can download the file. Read this endpoint again for a new URL.
+     * @description A signed URL for the asset's original file, by the asset's ID alone, with its filename, media type and size. The URL starts a download until `expiresAt`, 11 hours after the response, and needs no API key: send no `Authorization` header with it. Anyone holding it can download the file. Read this endpoint again for a new URL.
      *
      *     Needs the `library:read` scope.
      */
