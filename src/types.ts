@@ -29,6 +29,14 @@ export type RunOutput = Run["outputs"][number];
 export type RunRequest = NonNullable<Run["request"]>;
 export type CreateUploadRequest = Schemas["CreateUploadRequest"];
 export type Upload = Schemas["Upload"];
+/** Where to send an upload's bytes: one PUT, or one PUT per part. */
+export type UploadTarget = NonNullable<Upload["upload"]>;
+/** One PUT of the whole file to `url`. */
+export type UploadSingleTarget = Extract<UploadTarget, { url: string }>;
+/** One PUT per part, for a file larger than 64 MiB. */
+export type UploadPartsTarget = Extract<UploadTarget, { parts: unknown }>;
+/** A part to PUT: `sizeBytes` bytes of the file, read from `offsetBytes`. */
+export type UploadPart = UploadPartsTarget["parts"][number];
 export type Project = Schemas["Project"];
 export type Creator = Schemas["Creator"];
 export type Asset = Schemas["Asset"];
