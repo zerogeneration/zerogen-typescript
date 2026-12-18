@@ -6,6 +6,8 @@ import ZeroGen, {
   type AudioRecipe,
   type CreateNamingPresetRequest,
   type CreatedClip,
+  type SavedSkill,
+  type SkillReviewRequest,
   type Creator,
   type FolderDelete,
   type Folder,
@@ -166,6 +168,56 @@ describe("Library", () => {
       ["GET /skills", (z) => z.skills.list({ projectId: "p1" }), "/skills?projectId=p1"],
       ["GET /skills/s1", (z) => z.skills.get("s1", { projectId: "p1" }), "/skills/s1?projectId=p1"],
       [
+        "GET /skills/s1/files",
+        (z) =>
+          z.skills.getFiles("s1", {
+            version: 3,
+            path: ["references/a.md", "b.md"],
+            projectId: "p1",
+          }),
+        "/skills/s1/files?version=3&path=references%2Fa.md&path=b.md&projectId=p1",
+      ],
+      [
+        "GET /skills/s1/files one",
+        (z) => z.skills.getFiles("s1", { version: 3, path: "b.md" }),
+        "/skills/s1/files?version=3&path=b.md",
+      ],
+      [
+        "POST /skills",
+        (z) =>
+          z.skills.create({ name: "Naming", description: "", body: "# Naming", externalKey: "k" }),
+        "/skills",
+        { name: "Naming", description: "", body: "# Naming", externalKey: "k" },
+      ],
+      [
+        "PATCH /skills/s1",
+        (z) =>
+          z.skills.edit("s1", {
+            expectedVersion: 2,
+            fileChanges: [{ path: "old.md", body: null }],
+          }),
+        "/skills/s1",
+        { expectedVersion: 2, fileChanges: [{ path: "old.md", body: null }] },
+      ],
+      [
+        "POST /skills/s1/publish",
+        (z) => z.skills.publish("s1", { expectedVersion: 2, scope: "project", projectId: "p1" }),
+        "/skills/s1/publish",
+        { expectedVersion: 2, scope: "project", projectId: "p1" },
+      ],
+      [
+        "POST /skills/s1/archive",
+        (z) => z.skills.archive("s1", { expectedVersion: 2 }),
+        "/skills/s1/archive",
+        { expectedVersion: 2 },
+      ],
+      [
+        "POST /skills/s1/restore",
+        (z) => z.skills.restore("s1", { expectedVersion: 3, version: 1 }),
+        "/skills/s1/restore",
+        { expectedVersion: 3, version: 1 },
+      ],
+      [
         "GET /attachments?projectId=p1",
         (z) => z.attachments.list("p1", { folderId: "f1" }),
         "/attachments?folderId=f1&projectId=p1",
@@ -268,6 +320,12 @@ describe("Library", () => {
         "/clips/c1",
         { name: "SH010 Market, dawn", description: null },
       ],
+      [
+        "PATCH /clips/c1 status",
+        (z) => z.clips.update("c1", { status: "on_hold" }),
+        "/clips/c1",
+        { status: "on_hold" },
+      ],
       ["GET /clips/c1/comments", (z) => z.clips.comments("c1"), "/clips/c1/comments"],
       [
         "GET /clip-versions",
@@ -278,6 +336,21 @@ describe("Library", () => {
         "GET /clip-versions one",
         (z) => z.clips.lookupVersions("v1"),
         "/clip-versions?versionId=v1",
+      ],
+      [
+        "GET /clip-versions by version",
+        (z) => z.clips.lookupVersions({ versionId: ["v1", "v2"], projectId: "p1" }),
+        "/clip-versions?versionId=v1&versionId=v2&projectId=p1",
+      ],
+      [
+        "GET /clip-versions by asset",
+        (z) => z.clips.lookupVersions({ assetId: ["a1", "a2"], projectId: "p1", limit: 50 }),
+        "/clip-versions?assetId=a1&assetId=a2&projectId=p1&limit=50",
+      ],
+      [
+        "GET /clip-versions from a cursor",
+        (z) => z.clips.lookupVersions({ assetId: "a1", cursor: "c2" }),
+        "/clip-versions?assetId=a1&cursor=c2",
       ],
       [
         "GET /assets/a1/comments",
@@ -395,6 +468,114 @@ describe("Library", () => {
     expect(error).toMatchObject({ status: 400, code: "invalid_request", param: "assetId" });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.headers["idempotency-key"]).toBe("plugin-sh010");
+  });
+
+  it("reads the versions that hold an asset, with each clip's name, page by page", async () => {
+    const holding = { id: "v1", clipId: "c1", clipName: "SH010", assetId: "a1", number: 2 };
+    const { fetch, calls } = fakeFetch(
+      json({ data: [holding], nextCursor: "c2" }),
+      json({ data: [{ ...holding, id: "v2", clipId: "c2", clipName: null }], nextCursor: null }),
+      json({ data: [holding], nextCursor: null }),
+    );
+    const zerogen = client(fetch);
+    const first = await zerogen.clips.lookupVersions({ assetId: "a1", projectId: "p1", limit: 1 });
+    expect(first.data[0]?.clipName).toBe("SH010");
+    const second = await first.getNextPage();
+    expect(second.data.map((version) => [version.id, version.clipName])).toEqual([["v2", null]]);
+    expect(second.hasNextPage()).toBe(false);
+    const byId = await zerogen.clips.lookupVersions(["v1"]);
+    expect(byId.nextCursor).toBeNull();
+    expect(calls.map((call) => call.url)).toEqual([
+      `${BASE}/clip-versions?assetId=a1&projectId=p1&limit=1`,
+      `${BASE}/clip-versions?assetId=a1&projectId=p1&limit=1&cursor=c2`,
+      `${BASE}/clip-versions?versionId=v1`,
+    ]);
+  });
+
+  it("tells a skill write's outcomes apart by status, on one key across retries", async () => {
+    const saved: SavedSkill = {
+      id: "s1",
+      version: 1,
+      name: "Shot naming",
+      description: "How this show names shots.",
+      body: "# Shot naming",
+      files: [{ path: "references/naming.md", sizeBytes: 10 }],
+      scope: "project",
+      projectId: "p1",
+      externalKey: "show/shot-naming",
+    };
+    const review: SkillReviewRequest = {
+      id: "r1",
+      status: "pending",
+      operation: "create",
+      scope: "project",
+      projectId: "p1",
+      skillId: "s2",
+      name: "Shot naming",
+      description: "How this show names shots.",
+      body: "# Shot naming",
+      files: [],
+      externalKey: null,
+      createdAt: "2026-12-18T00:00:00.000Z",
+    };
+    const { fetch, calls } = fakeFetch(
+      apiError(503, "service_unavailable", { retryable: true, headers: { "Retry-After": "0" } }),
+      json(saved, 201),
+      json({ ...saved, version: 2 }, 200),
+      json(review, 202),
+      json({ ...saved, id: "s3" }, 201),
+      json({ ...review, operation: "restore" }, 202),
+      json({ id: "s1", archivedAt: "2026-12-18T00:00:00.000Z" }),
+    );
+    const zerogen = client(fetch);
+    const body = {
+      scope: "project" as const,
+      projectId: "p1",
+      name: "Shot naming",
+      description: "How this show names shots.",
+      body: "# Shot naming",
+      files: [{ path: "references/naming.md", body: "SH010_v001" }],
+      externalKey: "show/shot-naming",
+    };
+    expect(await zerogen.skills.create(body)).toEqual({ status: 201, skill: saved });
+    expect(calls[1]?.headers["idempotency-key"]).toBe(calls[0]?.headers["idempotency-key"]);
+    expect(JSON.parse(calls[1]?.body as string)).toEqual(body);
+    const updated = await zerogen.skills.create(body);
+    expect(updated.status === 200 && updated.skill.version).toBe(2);
+    const edit = await zerogen.skills.edit("s2", { expectedVersion: 1, body: "# Naming" });
+    expect(edit).toEqual({ status: 202, review });
+    if (edit.status === 202) expectTypeOf(edit.review).toEqualTypeOf<SkillReviewRequest>();
+    const published = await zerogen.skills.publish("s1", {
+      expectedVersion: 2,
+      scope: "organization",
+    });
+    expect(published).toMatchObject({ status: 201, skill: { id: "s3" } });
+    const restored = await zerogen.skills.restore("s1", { expectedVersion: 2, version: 1 });
+    expect(restored).toMatchObject({ status: 202, review: { operation: "restore" } });
+    expect(await zerogen.skills.archive("s1", { expectedVersion: 2 })).toEqual({
+      id: "s1",
+      archivedAt: "2026-12-18T00:00:00.000Z",
+    });
+    const keys = calls.map((call) => call.headers["idempotency-key"]);
+    expect(keys.every((key) => key !== undefined)).toBe(true);
+    expect(new Set(keys).size).toBe(calls.length - 1);
+  });
+
+  it("reads a skill's files listed by path, then their text", async () => {
+    const files = [{ path: "references/naming.md", sizeBytes: 10 }];
+    const { fetch, calls } = fakeFetch(
+      json({ id: "s1", version: 2, name: "N", description: "", body: "# N", files }),
+      json({ id: "s1", version: 2, files: [{ ...files[0], body: "SH010_v001" }] }),
+    );
+    const zerogen = client(fetch);
+    const skill = await zerogen.skills.get("s1");
+    const texts = await zerogen.skills.getFiles(skill.id, {
+      version: skill.version,
+      path: skill.files.map((file) => file.path),
+    });
+    expect(texts.files[0]?.body).toBe("SH010_v001");
+    expect(calls[1]?.url).toBe(`${BASE}/skills/s1/files?version=2&path=references%2Fnaming.md`);
+    expect(calls[1]?.headers["idempotency-key"]).toBeUndefined();
   });
 
   it("encodes IDs into the path", async () => {
@@ -713,6 +894,10 @@ describe("Library lists", () => {
       ["/assets/a1/folders?limit=1", (z) => z.assets.folders("a1", { limit: 1 })],
       ["/assets/a1/comments?limit=1", (z) => z.assets.comments("a1", { limit: 1 })],
       ["/clips/c1/comments?limit=1", (z) => z.clips.comments("c1", { limit: 1 })],
+      [
+        "/clip-versions?assetId=a1&assetId=a2&limit=1",
+        (z) => z.clips.lookupVersions({ assetId: ["a1", "a2"], limit: 1 }),
+      ],
       ["/luts?limit=1", (z) => z.luts.list({ limit: 1 })],
       ["/folders?limit=1&projectId=p1", (z) => z.folders.list("p1", { limit: 1 })],
       ["/naming-presets?limit=1&projectId=p1", (z) => z.namingPresets.list("p1", { limit: 1 })],

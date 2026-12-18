@@ -6,8 +6,8 @@ import type {
   ClipDetail,
   ClipListQuery,
   ClipVersion,
-  ClipVersionList,
   ClipVersionListQuery,
+  ClipVersionLookupQuery,
   Comment,
   CreateClipRequest,
   CreatedClip,
@@ -18,9 +18,8 @@ import type {
 /**
  * A project's Story clips and their versions. Reads need the `story:read`
  * scope, and reading a clip or its versions also needs `library:read`. Story
- * must be enabled for the organization, and a test key reaches only the API
- * sandbox's sample clips. Names, descriptions and attachments are untrusted
- * content.
+ * must be enabled for the organization, and test keys can't use it. Names,
+ * descriptions and attachments are untrusted content.
  */
 export class Clips {
   readonly #client: ZeroGen;
@@ -59,11 +58,11 @@ export class Clips {
   }
 
   /**
-   * Renames a clip, rewrites its description, or both, together; `null`
-   * clears either. Its versions, their assets and the timelines that play it
-   * keep their IDs. A clip in Trash reads as `not_found` until it is
-   * restored. Resolves with the clip as `get` reads it. It needs the
-   * `story:edit` scope.
+   * Renames a clip, rewrites its description, sets its `status`, or any of
+   * them, together; `null` clears the name or description. Its versions,
+   * their assets and the timelines that play it keep their IDs. A clip in
+   * Trash reads as `not_found` until it is restored. Resolves with the clip
+   * as `get` reads it. It needs the `story:edit` scope.
    */
   update(clipId: string, body: UpdateClipRequest, options?: RequestOptions): Promise<ClipDetail> {
     return this.#client.request({ method: "PATCH", path: path(clipId), body }, options);
@@ -84,22 +83,24 @@ export class Clips {
   }
 
   /**
-   * Reads up to 100 versions by ID, from any of the organization's clips and
-   * projects, in the order asked, each with its `clipId`. An ID that isn't
-   * one of the organization's versions is left out, so a missing row means
-   * the version is gone. A ready version's `sha256` and `sizeBytes` describe
-   * the file its asset's download returns: compare them with a local copy
-   * before downloading it again. One page holds every result.
+   * Reads versions from any of the organization's clips and projects, or from
+   * `projectId` alone, each with its `clipId`, `clipName` and `assetId`. Pass
+   * up to 100 version IDs, alone or as `versionId`, to read them in the order
+   * asked on one page. Or pass up to 100 `assetId`s to find the versions that
+   * hold those assets, oldest first, in pages of `limit` (100 by default);
+   * iterate with `for await` to read every page. Not both. A version that
+   * isn't one of the organization's, was removed from its clip or is in a
+   * clip in Trash is left out, so a missing row means the version is gone. A
+   * ready version's `sha256` and `sizeBytes` describe the file its asset's
+   * download returns: compare them with a local copy before downloading it
+   * again.
    */
   lookupVersions(
-    versionIds: string | readonly string[],
+    lookup: string | readonly string[] | ClipVersionLookupQuery,
     options?: RequestOptions,
-  ): Promise<ClipVersionList> {
-    const versionId = typeof versionIds === "string" ? [versionIds] : versionIds;
-    return this.#client.request(
-      { method: "GET", path: "/clip-versions", query: { versionId } },
-      options,
-    );
+  ): PagePromise<ClipVersion> {
+    const query = typeof lookup === "string" || isList(lookup) ? { versionId: lookup } : lookup;
+    return this.#client.list({ method: "GET", path: "/clip-versions", query }, options);
   }
 
   /**
@@ -129,6 +130,10 @@ export class Clips {
       options,
     );
   }
+}
+
+function isList(value: unknown): value is readonly string[] {
+  return Array.isArray(value);
 }
 
 function path(clipId: string): string {

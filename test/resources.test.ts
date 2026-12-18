@@ -197,6 +197,21 @@ describe("runs", () => {
     expect(page.hasNextPage()).toBe(true);
     expect(calls).toHaveLength(1);
   });
+
+  it("lists models by the newest capabilities and operations", async () => {
+    const { fetch, calls } = fakeFetch(
+      json({ data: [{ id: "m1", capability: "music" }], nextCursor: null }),
+      json({ data: [], nextCursor: null }),
+    );
+    const zerogen = client(fetch);
+    const page = await zerogen.models.list({ capability: "music", operation: "text-to-music" });
+    await zerogen.models.list({ capability: "soundEffect", operation: "text-to-sound-effect" });
+    expect(page.data[0]?.capability).toBe("music");
+    expect(calls.map((call) => new URL(call.url).search)).toEqual([
+      "?capability=music&operation=text-to-music",
+      "?capability=soundEffect&operation=text-to-sound-effect",
+    ]);
+  });
 });
 
 describe("run output downloads", () => {

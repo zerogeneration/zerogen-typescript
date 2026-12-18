@@ -147,6 +147,18 @@ export class ZeroGen {
 
   /** @internal */
   async request<Result>(call: ApiCall, options: RequestOptions = {}): Promise<Result> {
+    return (await this.requestWithStatus<Result>(call, options)).body;
+  }
+
+  /**
+   * @internal Sends a request like `request`, and resolves with the
+   * response's status beside its body, for an operation whose successful
+   * statuses mean different things.
+   */
+  async requestWithStatus<Result>(
+    call: ApiCall,
+    options: RequestOptions = {},
+  ): Promise<{ status: number; body: Result }> {
     const url = new URL(this.baseURL + call.path);
     for (const [name, value] of Object.entries(call.query ?? {}))
       for (const item of Array.isArray(value) ? value : [value])
@@ -172,7 +184,7 @@ export class ZeroGen {
           { method: call.method, headers: { ...headers, Authorization: `Bearer ${token}` }, body },
           { ...options, timeout },
         );
-        return (await response.json()) as Result;
+        return { status: response.status, body: (await response.json()) as Result };
       } catch (error) {
         // An access token that expired early or was revoked can be replaced by
         // a refresh, once; the retry keeps the Idempotency-Key.

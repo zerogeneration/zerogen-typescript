@@ -247,7 +247,7 @@ await zerogen.assets.update(assetId, { favorite: true });
 | `labels`            | `list`, `get`, `create`, `update`, `archive`, `restore`, `addAssets`, `removeAssets`                                                                |
 | `namingPresets`     | `list`, `create`                                                                                                                                    |
 | `attachments`       | `list`, `get`, `create`, `revise`, `delete`, `restore`, `versions`                                                                                  |
-| `skills`            | `list`, `get`                                                                                                                                       |
+| `skills`            | `list`, `get`, `getFiles`, `create`, `edit`, `publish`, `archive`, `restore`                                                                        |
 | `bucketConnections` | `list`, `files`, `importFiles`, `exportAsset`                                                                                                       |
 
 Methods read and change a resource by its ID alone, in whichever of your
@@ -339,6 +339,38 @@ for await (const asset of zerogen.assets.search({ createdBy: [user.id] })) {
 `webUrl` opens an asset or run in ZeroGen, after sign-in. It's null for test
 keys, and for a run until an output is ready.
 
+### Skills
+
+`skills` reads and writes the Agent's skills: instructions in Markdown with up
+to 20 text reference files. `skills.get` lists a skill's files by path and
+size, and `skills.getFiles` reads their text at the version you read. Writing
+needs the `skills:write` scope.
+
+`skills.create` with your own `externalKey` updates the skill that already
+carries it instead of making another, and saves nothing when the text hasn't
+changed, so a sync can send every skill on each run. `edit`, `publish` and
+`restore` take the `expectedVersion` you read, and a newer one is refused with
+`version_conflict`. `archive` retires a skill for good.
+
+Under the organization's Requires review setting, a member's write to a
+project or organization skill waits for an admin to approve it, and saves
+nothing until then. Each write resolves with the response's `status` so you
+can tell the outcomes apart:
+
+```ts
+const result = await zerogen.skills.create({
+  scope: "project",
+  projectId,
+  name: "Shot naming",
+  description: "How this show names shots and versions.",
+  body: "# Shot naming\n\nSee references/naming.md.",
+  files: [{ path: "references/naming.md", body: "SH010_v001" }],
+  externalKey: "show/shot-naming",
+});
+if (result.status === 202) console.log("Waiting for review", result.review.id);
+else console.log(result.status === 201 ? "Created" : "Saved", result.skill.version);
+```
+
 ## Transforms
 
 `assets.transform` makes a free Derived copy of an asset from a `recipe`: a
@@ -409,8 +441,7 @@ with `attachments.get`.
 a Library image or video, and attaches one as a clip's newest version. Reads
 need the `story:read` scope, and reading a clip or its versions also needs
 `library:read`; creating and attaching need `story:edit`. Story has to be
-enabled for your organization, and a test key reaches only the API sandbox's
-sample clips.
+enabled for your organization, and test keys can't use it.
 
 ```ts
 for await (const clip of zerogen.clips.list(projectId)) {
@@ -442,18 +473,28 @@ const clip = await zerogen.clips.create({
 console.log(clip.id, "starts at version", clip.version.number);
 ```
 
-`clips.update` renames a clip or rewrites its description, keeping its versions
+`clips.update` renames a clip, rewrites its description or sets its `status`
+(`to_do`, `in_progress`, `done`, `on_hold` or `omitted`), keeping its versions
 and their files. `clips.comments` lists the comments written from a clip across
 all its versions; add one with `assets.addComment` and the clip's `clipId`.
 
 `clips.lookupVersions` reads up to 100 versions by ID, from any clip, each with
-its `clipId`. A ready version's `sha256` and `sizeBytes` describe the file its
-asset's download returns, as an asset's own `sha256` does, so a plugin can
-check a local copy before downloading it again. A missing row means the
-version is gone.
+its `clipId` and `clipName`. A ready version's `sha256` and `sizeBytes`
+describe the file its asset's download returns, as an asset's own `sha256`
+does, so a plugin can check a local copy before downloading it again. A
+missing row means the version is gone.
+
+Pass `assetId` instead, up to 100, to find the versions that already hold
+those assets, optionally only in `projectId`. They come oldest first in pages
+of `limit`, so iterate to read them all and group them by `assetId`; an asset
+nothing holds has none.
 
 ```ts
 const { data: found } = await zerogen.clips.lookupVersions(versionIds);
+
+for await (const version of zerogen.clips.lookupVersions({ assetId: assetIds, projectId })) {
+  console.log(version.assetId, "is in", version.clipName, "as version", version.number);
+}
 ```
 
 ## Buckets

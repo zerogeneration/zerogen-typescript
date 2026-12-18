@@ -53,7 +53,10 @@ const openString = ts.factory.createIntersectionTypeNode([
 ]);
 
 const spec = JSON.parse(await readFile("openapi.json", "utf8"));
+// A request field with a default, such as CreateSkillRequest's scope, can be
+// left out; openapi-typescript makes it required unless told otherwise.
 const ast = await openapiTS(typeable(spec), {
+  defaultNonNullable: false,
   transform: (schema) => (schema[OPEN] ? openString : undefined),
 });
 await writeFile("src/openapi.ts", COMMENT_HEADER + astToString(ast));
