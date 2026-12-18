@@ -70,6 +70,23 @@ export type NamingPreset = Schemas["NamingPreset"];
 export type CreateNamingPresetRequest = Schemas["CreateNamingPresetRequest"];
 export type Skill = Schemas["Skill"];
 export type SkillDetail = Schemas["SkillDetail"];
+export type CreateSkillRequest = Schemas["CreateSkillRequest"];
+export type EditSkillRequest = Schemas["EditSkillRequest"];
+export type PublishSkillRequest = Schemas["PublishSkillRequest"];
+export type ArchiveSkillRequest = Schemas["ArchiveSkillRequest"];
+export type RestoreSkillRequest = Schemas["RestoreSkillRequest"];
+export type SavedSkill = Schemas["SavedSkill"];
+export type SkillReviewRequest = Schemas["SkillReviewRequest"];
+export type SkillArchive = Schemas["SkillArchive"];
+export type SkillFileTexts = Schemas["SkillFileTexts"];
+/**
+ * What a skill write did, by the response's status: `skill` is the skill as
+ * saved, or, with `status` 202, `review` is the review request an admin
+ * approves or declines, and nothing is saved until then.
+ */
+export type SkillWrite<Saved extends 200 | 201 = 200 | 201> =
+  | { status: Saved; skill: SavedSkill }
+  | { status: 202; review: SkillReviewRequest };
 export type Attachment = Schemas["Attachment"];
 export type AttachmentParent = Schemas["AttachmentParent"];
 /** An attachment as a read of its project, folder or asset lists it: no body. */
@@ -142,6 +159,10 @@ export type LabelListQuery = Query<"listLabels">;
 export type NamingPresetListQuery = Omit<Query<"listNamingPresets">, "projectId">;
 export type SkillListQuery = Query<"listSkills">;
 export type SkillGetQuery = Query<"getSkill">;
+export type SkillFilesQuery = Omit<Query<"getSkillFiles">, "path"> & {
+  /** A file's path, from the skill's `files`, or up to 20 of them. */
+  path: string | readonly string[];
+};
 export type AttachmentListQuery = Omit<Query<"listAttachments">, "projectId">;
 export type AttachmentGetQuery = Query<"getAttachment">;
 export type AttachmentDeleteQuery = Query<"deleteAttachment">;
@@ -149,6 +170,12 @@ export type AttachmentVersionListQuery = Query<"listAttachmentVersions">;
 export type BucketFileListQuery = Query<"listBucketFiles">;
 export type ClipListQuery = Omit<Query<"listClips">, "projectId">;
 export type ClipVersionListQuery = Query<"listClipVersions">;
+export type ClipVersionLookupQuery = Omit<Query<"lookupClipVersions">, "versionId" | "assetId"> & {
+  /** A version's ID, or up to 100 of them. Not with `assetId`. */
+  versionId?: string | readonly string[];
+  /** An asset's ID, or up to 100, to find the versions that hold them. Not with `versionId`. */
+  assetId?: string | readonly string[];
+};
 export type CommentListQuery = Query<"listAssetComments">;
 
 /**

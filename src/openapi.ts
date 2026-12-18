@@ -2056,7 +2056,7 @@ export interface components {
        * @default private
        * @enum {string}
        */
-      scope: "private" | "project" | "organization";
+      scope?: "private" | "project" | "organization";
       /** @description The project, for scope project only. */
       projectId?: string;
       name: string;
