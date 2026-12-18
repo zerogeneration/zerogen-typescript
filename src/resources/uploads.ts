@@ -183,7 +183,7 @@ export class Uploads {
     uploadId: string,
     file: UploadSource,
     options: UploadResumeOptions = {},
-  ): Promise<ReadyUpload> {
+  ): Promise<CompletedUpload> {
     const {
       partConcurrency,
       idempotencyKey: _,
@@ -273,7 +273,9 @@ export class Uploads {
       });
     };
     let current = answer;
-    if (current.body.status === "upload_required") {
+    // Completing again also restarts a completion that stopped, so a resumed
+    // upload that's still processing is completed rather than only read.
+    if (current.body.status === "upload_required" || current.body.status === "processing") {
       await transfer(current);
       for (let completes = 1; ; completes++) {
         try {
@@ -302,7 +304,13 @@ export class Uploads {
         `Upload ${uploadId} stopped at status ${upload.status}, which isn't completed.`,
         current,
       );
-    return { ...upload, status: "completed", inputAssetId: upload.inputAssetId };
+    return {
+      ...upload,
+      status: "completed",
+      inputAssetId: upload.inputAssetId,
+      // An API from before recoverable uploads sends no error.
+      error: upload.error ?? null,
+    };
   }
 }
 
@@ -322,7 +330,6 @@ function missingParts(error: unknown): boolean {
   return (
     error instanceof ZeroGenError &&
     error.code === "validation_failed" &&
-    error.param === "parts" &&
     Array.isArray(error.details?.missingParts)
   );
 }
