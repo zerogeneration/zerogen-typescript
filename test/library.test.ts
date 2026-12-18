@@ -483,13 +483,29 @@ describe("Library", () => {
     const second = await first.getNextPage();
     expect(second.data.map((version) => [version.id, version.clipName])).toEqual([["v2", null]]);
     expect(second.hasNextPage()).toBe(false);
-    const byId = await zerogen.clips.lookupVersions(["v1"]);
-    expect(byId.nextCursor).toBeNull();
+    let settled = false;
+    const byId = await zerogen.clips
+      .lookupVersions(["v1"])
+      .catch(() => null)
+      .finally(() => {
+        settled = true;
+      });
+    expect(settled).toBe(true);
+    expect(byId?.nextCursor).toBeNull();
     expect(calls.map((call) => call.url)).toEqual([
       `${BASE}/clip-versions?assetId=a1&projectId=p1&limit=1`,
       `${BASE}/clip-versions?assetId=a1&projectId=p1&limit=1&cursor=c2`,
       `${BASE}/clip-versions?versionId=v1`,
     ]);
+  });
+
+  it("starts a list once, whichever promise method a caller chains", async () => {
+    const { fetch, calls } = fakeFetch(apiError(404, "not_found"));
+    const lookup = client(fetch).clips.lookupVersions("v1");
+    const caught = await lookup.catch((error: unknown) => error);
+    expect(caught).toBeInstanceOf(ZeroGenError);
+    await expect(lookup.finally(() => undefined)).rejects.toBe(caught);
+    expect(calls).toHaveLength(1);
   });
 
   it("tells a skill write's outcomes apart by status, on one key across retries", async () => {
