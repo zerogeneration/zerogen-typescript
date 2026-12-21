@@ -53,8 +53,14 @@ Only types change, and what `uploads.complete` can resolve with.
   with targets that keep expiring, it throws a `ZeroGenError` where 0.8.0
   threw `Error`. Its code is `unexpected_response`, `retryable` is false, and
   its status and headers are the API's last response's.
+- Comments carry their `annotations`, the drawings on the asset.
+  `assets.downloadCommentAnnotation` downloads one's picture, and
+  `assets.getCommentAnnotationDownload` reads its signed URL.
+- Comments carry `shotgrid`, with the author's name, when they mirror a
+  ShotGrid Note. `createdBy` is null on those.
 - Types: `Upload["error"]`, `UploadTarget`, `UploadSingleTarget`,
-  `UploadPartsTarget`, `UploadPart` and `UploadResumeOptions`.
+  `UploadPartsTarget`, `UploadPart`, `UploadResumeOptions`,
+  `CommentAnnotation`, `CommentAnnotationDownload` and `CommentAnnotationFile`.
 
 ## 0.8.0
 

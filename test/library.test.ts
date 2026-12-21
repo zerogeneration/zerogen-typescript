@@ -369,6 +369,11 @@ describe("Library", () => {
         "/assets/a1/comments/c1",
         { resolved: true },
       ],
+      [
+        "GET /assets/a1/comments/c1/annotations/n1/download",
+        (z) => z.assets.getCommentAnnotationDownload("a1", "c1", "n/1"),
+        "/assets/a1/comments/c1/annotations/n%2F1/download",
+      ],
     ];
     for (const [name, call, path, body] of cases) {
       const { fetch, calls } = fakeFetch(json({ data: [], nextCursor: null }));
@@ -898,6 +903,30 @@ describe("assets.download", () => {
     const file = await client(fetch).assets.download("a1");
     expect(await file.response.text()).toBe("bytes");
     expect(calls.map((call) => call.url)).toEqual([`${BASE}/assets/a1/download`, signed, signed]);
+  });
+});
+
+describe("assets.downloadCommentAnnotation", () => {
+  it("fetches the picture from its signed URL without the API key", async () => {
+    const signed = "https://storage.example.com/n1.png?X-Amz-Signature=secret";
+    const link = {
+      assetId: "a1",
+      commentId: "c1",
+      annotationId: "n1",
+      url: signed,
+      expiresAt: "2026-12-21T11:00:00.000Z",
+      filename: "annotation.png",
+      mimeType: "image/png",
+    };
+    const { fetch, calls } = fakeFetch(json(link), new Response("bytes"));
+    const file = await client(fetch).assets.downloadCommentAnnotation("a1", "c1", "n1");
+    expect(file).toMatchObject(link);
+    expect(await file.response.text()).toBe("bytes");
+    expect(calls.map((call) => call.url)).toEqual([
+      `${BASE}/assets/a1/comments/c1/annotations/n1/download`,
+      signed,
+    ]);
+    expect(calls[1]?.headers).toEqual({});
   });
 });
 

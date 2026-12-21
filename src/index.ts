@@ -1,7 +1,7 @@
 import { ZeroGen } from "./client.js";
 
 export type { ClientOptions, RequestOptions } from "./client.js";
-export type { AssetFile } from "./download.js";
+export type { AssetFile, CommentAnnotationFile } from "./download.js";
 export { UploadFailedError, ZeroGenConnectionError, ZeroGenError } from "./errors.js";
 export {
   DeviceLogin,
