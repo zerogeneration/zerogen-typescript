@@ -84,7 +84,7 @@ function parts(numbers = [1, 2, 3], version = "a", expiresAt = inMinutes(10)): U
 const completedUpload = (fields: Partial<Upload> = {}) =>
   json(upload({ status: "completed", inputAssetId: "a1", ...fields }));
 const processing = () => json(upload({ status: "processing" }), 202);
-/** An upload as production's API answers before platform PR 1581: no `error`, and one PUT target. */
+/** An upload as the API answered before platform PR 1581: no `error`, and one PUT target. */
 function production(fields: Partial<Upload> = {}): Omit<Upload, "error"> {
   const { error: _, ...older } = upload(fields);
   return older;

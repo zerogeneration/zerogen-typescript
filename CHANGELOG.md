@@ -1,16 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
-Recoverable uploads. `uploads.upload` works both with the API that completes
-an upload at once and with the one that sends large files in parts and
-completes them in the background, so code that calls it keeps working.
+Uploading a new file needs this version or later. Since December 21, the API
+finishes uploads in the background and takes files larger than 64 MiB in parts,
+up to 5 GiB. Earlier versions throw an error for a new file, even when a file
+of 64 MiB or less reaches the Library. Code that calls `uploads.upload` keeps
+working once you upgrade.
 
 ### Migrating from 0.8.0
 
 Only types change, and what `uploads.complete` can resolve with.
 
-| 0.8.0                                                          | Unreleased                                                                                                               |
+| 0.8.0                                                          | 0.9.0                                                                                                                    |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `Upload["upload"]`, one PUT with `url`                         | an `UploadTarget`: `UploadSingleTarget` with `url`, or `UploadPartsTarget`. Check `"url" in target` before reading `url` |
 | `Upload["status"]`, `upload_required` or `completed`           | it can also be `processing` or `failed`                                                                                  |
@@ -41,10 +43,6 @@ Only types change, and what `uploads.complete` can resolve with.
 - `uploads.reissueTarget` signs an upload's target again. `uploads.complete`
   and `uploads.get` take `wait`. Each `complete` attempt may take 15 minutes
   by default.
-- Against an API without recoverable uploads, `complete` answers completed at
-  once. A target that expires there, and `resume`, throw a `ZeroGenError`
-  saying the API can't sign a new target. Its status, code and `cause` are
-  storage's refusal, or the API's `404` when storage refused nothing.
 - Uploads work the same with an API key or a sign-in, and with the
   `organization` option. Requests to storage carry neither your credential
   nor `ZeroGen-Organization`.
