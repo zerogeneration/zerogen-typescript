@@ -341,6 +341,20 @@ const comment = await zerogen.assets.addComment(assetId, {
 await zerogen.assets.updateComment(assetId, comment.id, { resolved: true });
 ```
 
+A comment's `annotations` are its drawings on the asset, each a picture that
+`assets.downloadCommentAnnotation` downloads. A comment with `shotgrid` set
+mirrors a ShotGrid Note: `shotgrid.authorName` says who wrote it, and it takes
+no reply and no resolve here.
+
+```ts
+for await (const { id, annotations } of zerogen.assets.comments(assetId)) {
+  for (const annotation of annotations) {
+    const file = await zerogen.assets.downloadCommentAnnotation(assetId, id, annotation.id);
+    const picture = await file.response.blob();
+  }
+}
+```
+
 ### Deleting
 
 `assets.delete` moves an asset to Recently deleted: it leaves search and its

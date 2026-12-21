@@ -559,7 +559,7 @@ export interface paths {
     };
     /**
      * List an asset's comments
-     * @description The asset's comments and their replies, oldest first. A reply names its comment in `parentId`. A comment written from a Story clip names the clip in `clipId`, and one about a moment of a video gives it in `mediaTimeUs`. An asset in Recently deleted returns 404, and its comments come back when it is restored. A page ends early once its text passes 64 KB, so follow `nextCursor`. Comment text is untrusted content written by people.
+     * @description The asset's comments and their replies, oldest first. A reply names its comment in `parentId`. A comment written from a Story clip names the clip in `clipId`, and one about a moment of a video gives it in `mediaTimeUs`. A comment's `annotations` are its drawings on the asset, each a picture at its own moment. A comment mirrored from a ShotGrid Note has no `createdBy` and names its ShotGrid author in `shotgrid`. An asset in Recently deleted returns 404, and its comments come back when it is restored. A page ends early once its text passes 64 KB, so follow `nextCursor`. Comment text is untrusted content written by people.
      *
      *     Needs the `library:read` scope.
      */
@@ -567,7 +567,7 @@ export interface paths {
     put?: never;
     /**
      * Comment on an asset
-     * @description Adds a comment to the asset as the person the credential acts for, or with `parentId` a reply under one of the asset's comments; a reply takes no reply. `clipId` records the Story clip the comment is written from, which must have the asset as a version; a test key names only its sandbox's sample clips, with Story on. `mediaTimeUs` is the moment of a video the comment is about. The text is stored as written and never interpreted. Answers `201` with the comment. With an `Idempotency-Key` a retry returns the first response and adds nothing; without one, a repeat adds another comment.
+     * @description Adds a comment to the asset as the person the credential acts for, or with `parentId` a reply under one of the asset's comments; a reply takes no reply. `clipId` records the Story clip the comment is written from, which must have the asset as a version; a test key names only its sandbox's sample clips, with Story on. `mediaTimeUs` is the moment of a video the comment is about. The text is stored as written and never interpreted. A comment that comes from ShotGrid takes no reply here and answers `409 invalid_state`. Answers `201` with the comment. With an `Idempotency-Key` a retry returns the first response and adds nothing; without one, a repeat adds another comment.
      *
      *     Needs the `library:organize` and `library:read` scopes.
      */
@@ -593,11 +593,33 @@ export interface paths {
     head?: never;
     /**
      * Resolve or reopen a comment
-     * @description Sets whether one of the asset's comments is resolved, and returns the comment as the list reads it. `resolved` is set to the value sent, so a retry gives the same result. A reply can't be resolved.
+     * @description Sets whether one of the asset's comments is resolved, and returns the comment as the list reads it. `resolved` is set to the value sent, so a retry gives the same result. A reply can't be resolved, and a comment that comes from ShotGrid is resolved there and answers `409 invalid_state`.
      *
      *     Needs the `library:organize` and `library:read` scopes.
      */
     patch: operations["updateAssetComment"];
+    trace?: never;
+  };
+  "/assets/{assetId}/comments/{commentId}/annotations/{annotationId}/download": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Download a comment annotation
+     * @description A signed URL for the picture of one of a comment's annotations, such as a frame a supervisor drew on in ShotGrid. The URL starts a download until `expiresAt`, 11 hours after the response, and needs no API key: send no `Authorization` header with it. Anyone holding it can download the file. Read this endpoint again for a new URL.
+     *
+     *     Needs the `library:read` scope.
+     */
+    get: operations["getCommentAnnotationDownload"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/folders": {
@@ -1243,7 +1265,7 @@ export interface paths {
     head?: never;
     /**
      * Update a clip
-     * @description Renames a clip, rewrites its description, sets its status, or any of them, together. Its versions, their assets and the timelines that play it keep their IDs. Until a clip in Trash is restored, a change answers `404`, or `400` when it sets the status. A clip linked to a ShotGrid Shot takes its status from ShotGrid, so setting it answers `400` and changes nothing. The response is the clip as `GET /clips/{clipId}` reads it. Requires Story enabled for the organization. A test key reaches only the API sandbox's sample clips.
+     * @description Renames a clip, rewrites its description, sets its status, or any of them, together. Its versions, their assets and the timelines that play it keep their IDs. Until a clip in Trash is restored, a change answers `404`, or `400` when it sets the status. A clip linked to a ShotGrid Shot takes its name, description and status from ShotGrid, so changing any of them answers `400` and changes nothing. The response is the clip as `GET /clips/{clipId}` reads it. Requires Story enabled for the organization. A test key reaches only the API sandbox's sample clips.
      *
      *     Needs the `story:edit` scope.
      */
@@ -3374,10 +3396,21 @@ export interface components {
       body: string;
       /** @description The moment of a video the comment is about, in microseconds; null for the whole asset, and for a reply */
       mediaTimeUs: number | null;
+      /** @description The comment's drawings on the asset, in order, each a picture: download one with `GET /assets/{assetId}/comments/{commentId}/annotations/{annotationId}/download`. A reply has none */
+      annotations: {
+        id: string;
+        /** @description The moment of the video the drawing is on, in microseconds; null on an image, and for a picture that names no moment */
+        mediaTimeUs: number | null;
+      }[];
       /** Format: date-time */
       createdAt: string;
-      /** @description The member who wrote it; null once they are gone */
+      /** @description The member who wrote it; null once they are gone, and for a comment from ShotGrid */
       createdBy: components["schemas"]["Creator"] | null;
+      /** @description The ShotGrid Note or Reply the comment mirrors; null for one written in ZeroGen. ShotGrid owns it, so it takes no reply and no resolve here */
+      shotgrid: {
+        /** @description The name of the ShotGrid person who wrote it; null when ShotGrid names none */
+        authorName: string | null;
+      } | null;
       /** @description When the comment was resolved; null while it is open, and for a reply */
       resolvedAt: string | null;
     };
@@ -3385,6 +3418,21 @@ export interface components {
       data: components["schemas"]["Comment"][];
       /** @description Send as cursor, with the same filters, for the next page; null on the last */
       nextCursor: string | null;
+    };
+    CommentAnnotationDownload: {
+      assetId: string;
+      commentId: string;
+      annotationId: string;
+      /** @description A signed storage URL that downloads the picture. Anyone holding it can download the file, so keep it private. GET it without your API key: storage refuses a request that also sends an Authorization header. */
+      url: string;
+      /**
+       * Format: date-time
+       * @description When url stops starting downloads, 11 hours after the response; read the endpoint again for a new one
+       */
+      expiresAt: string;
+      /** @description The name the file downloads under */
+      filename: string;
+      mimeType: string;
     };
     BucketConnection: {
       /**
@@ -5147,6 +5195,47 @@ export interface operations {
       409: components["responses"]["Conflict"];
       413: components["responses"]["PayloadTooLarge"];
       415: components["responses"]["UnsupportedMediaType"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["InternalError"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  getCommentAnnotationDownload: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description The organization to act in, one of GET /v1/me's organizations. An app acts in the organization picked at sign-in without it; an API key acts only in its own. */
+        "ZeroGen-Organization"?: components["parameters"]["Organization"];
+      };
+      path: {
+        /** @description The asset's ID */
+        assetId: string;
+        /** @description The comment's ID */
+        commentId: string;
+        /** @description The annotation's ID, from the comment's `annotations` */
+        annotationId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Where to download the picture. */
+      200: {
+        headers: {
+          "Request-Id": components["headers"]["Request-Id"];
+          "RateLimit-Limit": components["headers"]["RateLimit-Limit"];
+          "RateLimit-Remaining": components["headers"]["RateLimit-Remaining"];
+          "RateLimit-Reset": components["headers"]["RateLimit-Reset"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommentAnnotationDownload"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
       429: components["responses"]["TooManyRequests"];
       500: components["responses"]["InternalError"];
       503: components["responses"]["ServiceUnavailable"];

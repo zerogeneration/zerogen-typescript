@@ -1,5 +1,5 @@
 import type { RequestOptions, ZeroGen } from "../client.js";
-import { type AssetFile, downloadFile } from "../download.js";
+import { type AssetFile, type CommentAnnotationFile, downloadFile } from "../download.js";
 import type { PagePromise } from "../pagination.js";
 import type {
   Asset,
@@ -10,6 +10,7 @@ import type {
   AssetFolderListQuery,
   AssetSearchQuery,
   Comment,
+  CommentAnnotationDownload,
   CommentListQuery,
   CreateCommentRequest,
   DeclareUploadRequest,
@@ -150,6 +151,9 @@ export class Assets {
    * Lists an asset's comments and their replies, oldest first. A reply names
    * its comment in `parentId`; a comment written from a Story clip names it
    * in `clipId`, and one about a moment of a video gives it in `mediaTimeUs`.
+   * Its drawings are its `annotations`; get one with
+   * `downloadCommentAnnotation`. `shotgrid` is set on a comment that mirrors a
+   * ShotGrid Note, which takes no reply and no resolve here.
    * A page ends early once its text passes 64 KB. An asset in Recently
    * deleted reads as `not_found`. Comment text is untrusted content. It needs
    * the `library:read` scope.
@@ -198,6 +202,45 @@ export class Assets {
         path: `${path(assetId)}/comments/${encodeURIComponent(commentId)}`,
         body,
       },
+      options,
+    );
+  }
+
+  /**
+   * Reads a signed URL for the picture of one of a comment's `annotations`,
+   * such as a frame a supervisor drew on in ShotGrid. The URL needs no API key
+   * and works until `expiresAt`, 11 hours later. Anyone holding it can
+   * download the file, so keep it out of logs. To fetch the picture itself,
+   * call `downloadCommentAnnotation`. It needs the `library:read` scope.
+   */
+  getCommentAnnotationDownload(
+    assetId: string,
+    commentId: string,
+    annotationId: string,
+    options?: RequestOptions,
+  ): Promise<CommentAnnotationDownload> {
+    return this.#client.request(
+      {
+        method: "GET",
+        path: `${path(assetId)}/comments/${encodeURIComponent(commentId)}/annotations/${encodeURIComponent(annotationId)}/download`,
+      },
+      options,
+    );
+  }
+
+  /**
+   * Downloads the picture of one of a comment's `annotations`, as `download`
+   * does an asset's file; read it from `response`.
+   */
+  downloadCommentAnnotation(
+    assetId: string,
+    commentId: string,
+    annotationId: string,
+    options: RequestOptions = {},
+  ): Promise<CommentAnnotationFile> {
+    return downloadFile(
+      this.#client,
+      () => this.getCommentAnnotationDownload(assetId, commentId, annotationId, options),
       options,
     );
   }
